@@ -27,6 +27,7 @@ import '../services/scheduled_notification_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/model_theme.dart';
 import 'services/ad_service.dart';
+import 'services/offline_action_queue.dart';
 import 'controllers/theme_mode_controller.dart';
 import 'firebase_options.dart';
 
@@ -90,6 +91,8 @@ void main() async {
     GetStorage.init(),
     ConfigPreference.init(),
   ]);
+
+  OfflineActionQueue.instance.init();
 
   // Defer non-critical heavy SDKs and permission prompts until after first frame
   WidgetsBinding.instance.addPostFrameCallback((_) {

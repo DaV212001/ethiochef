@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
@@ -8,9 +10,9 @@ import 'package:logger/logger.dart';
 import '../models/food.dart';
 import '../models/language.dart';
 import '../utils/constants.dart';
-import '../utils/error_util.dart';
 import 'api_client.dart';
 import 'authorization_service.dart';
+import 'offline_action_queue.dart';
 
 class FoodService {
   static const int _carouselLimit = 20;
@@ -203,28 +205,70 @@ class FoodService {
   }
 
   Future<http.Response> likeFood(int foodId) async {
-    final accessToken = await AuthService.getAuthorizationToken();
-    final String? userData = await AuthService.getUserData();
-    final userDataDecoded = jsonDecode(userData ?? '');
-    final requestBody = jsonEncode({
-      "food_id": foodId,
-      "user_id": userDataDecoded['id'],
-    });
-    return ApiClient.instance.post(
-      Uri.parse("${Constants.url}/user/food/like"),
-      headers: {
-        'Content-type': 'application/json',
-        'Authorization': 'JWT $accessToken',
-      },
-      body: requestBody,
-    );
+    if (ApiClient.instance.isOffline.value) {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.likeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    }
+    try {
+      final accessToken = await AuthService.getAuthorizationToken();
+      final String? userData = await AuthService.getUserData();
+      final userDataDecoded = jsonDecode(userData ?? '');
+      final requestBody = jsonEncode({
+        "food_id": foodId,
+        "user_id": userDataDecoded['id'],
+      });
+      return await ApiClient.instance.post(
+        Uri.parse("${Constants.url}/user/food/like"),
+        headers: {
+          'Content-type': 'application/json',
+          'Authorization': 'JWT $accessToken',
+        },
+        body: requestBody,
+      );
+    } on TimeoutException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.likeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    } on SocketException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.likeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    }
   }
 
   Future<http.Response> unLikeFood(int foodId) async {
-    final accessToken = await AuthService.getAuthorizationToken();
-    return ApiClient.instance.delete(
-      Uri.parse("${Constants.url}/user/food/unlike/$foodId"),
-      headers: {'Authorization': 'JWT $accessToken'},
-    );
+    if (ApiClient.instance.isOffline.value) {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.unlikeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    }
+    try {
+      final accessToken = await AuthService.getAuthorizationToken();
+      return await ApiClient.instance.delete(
+        Uri.parse("${Constants.url}/user/food/unlike/$foodId"),
+        headers: {'Authorization': 'JWT $accessToken'},
+      );
+    } on TimeoutException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.unlikeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    } on SocketException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.unlikeFood,
+        {'food_id': foodId},
+      );
+      return http.Response('{"queued":true}', 202);
+    }
   }
 }

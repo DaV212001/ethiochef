@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +9,7 @@ import '../models/comment.dart';
 import '../utils/constants.dart';
 import 'api_client.dart';
 import 'authorization_service.dart';
+import 'offline_action_queue.dart';
 
 class CommentService {
   Future<List<Comments>> fetchComments(int food_id) async {
@@ -34,6 +37,13 @@ class CommentService {
   }
 
   Future<bool> createComment(int food_id, String comment) async {
+    if (ApiClient.instance.isOffline.value) {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.createComment,
+        {'food_id': food_id, 'comment': comment},
+      );
+      return true;
+    }
     try {
       final userData = await AuthService.getUserData();
       final userDataJson = jsonDecode(userData!);
@@ -54,6 +64,18 @@ class CommentService {
       if (response.statusCode == 200) {
         return true;
       }
+    } on TimeoutException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.createComment,
+        {'food_id': food_id, 'comment': comment},
+      );
+      return true;
+    } on SocketException {
+      await OfflineActionQueue.instance.enqueue(
+        OfflineActionType.createComment,
+        {'food_id': food_id, 'comment': comment},
+      );
+      return true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint("Error creating comment: $e");
