@@ -1,102 +1,44 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-import 'package:logger/logger.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/language.dart';
 import '../utils/constants.dart';
-import '../utils/error_util.dart';
+import 'api_client.dart';
 import 'authorization_service.dart';
 
 class MealService {
-  Future<List<dynamic>> fetchAllBreakfast() async {
+  static const int _homeMealLimit = 20;
+
+  Future<List<dynamic>> _fetchMealType(String mealPath, String label) async {
     try {
-      await ErrorUtil.checkConnection();
-      final access_token = await AuthService.getAuthorizationToken();
-      Logger().d(Language.getLocaleCode());
-      final response = await http.get(
+      final accessToken = await AuthService.getAuthorizationToken();
+      final response = await ApiClient.instance.get(
         Uri.parse(
-          '${Constants.url}/user/food/breakfast?&limit=1000&lang=${Language.getLocaleCode()}',
+          '${Constants.url}/user/food/$mealPath?limit=$_homeMealLimit&lang=${Language.getLocaleCode()}',
         ),
-        headers: {'Authorization': 'JWT $access_token'},
+        headers: {'Authorization': 'JWT $accessToken'},
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        Logger().d(data);
-        return data['data'];
+        return data['data'] as List<dynamic>;
       } else {
         throw Exception(response.statusCode.toString());
       }
     } catch (error, stackTrace) {
-      Logger().t(error, stackTrace: stackTrace);
-      throw Exception('Failed to fetch breakfast: $error');
-    }
-  }
-
-  Future<List<dynamic>> fetchAllLunch() async {
-    try {
-      await ErrorUtil.checkConnection();
-      final access_token = await AuthService.getAuthorizationToken();
-      final response = await http.get(
-        Uri.parse(
-          '${Constants.url}/user/food/lunch?&limit=1000&lang=${Language.getLocaleCode()}',
-        ),
-        headers: {'Authorization': 'JWT $access_token'},
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'];
-      } else {
-        throw Exception(response.statusCode.toString());
+      if (kDebugMode) {
+        debugPrint('Failed to fetch $label: $error\n$stackTrace');
       }
-    } catch (error) {
-      throw Exception('Failed to fetch lunch: $error');
+      throw Exception('Failed to fetch $label: $error');
     }
   }
 
-  Future<List<dynamic>> fetchAllSuper() async {
-    try {
-      await ErrorUtil.checkConnection();
-      final access_token = await AuthService.getAuthorizationToken();
-      final response = await http.get(
-        Uri.parse(
-          '${Constants.url}/user/food/supper?&limit=1000&lang=${Language.getLocaleCode()}',
-        ),
-        headers: {'Authorization': 'JWT $access_token'},
-      );
-      Logger().d(response.body);
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'];
-      } else {
-        throw Exception(response.statusCode.toString());
-      }
-    } catch (error, s) {
-      Logger().t(error, stackTrace: s);
-      throw Exception('Failed to fetch supper: $error');
-    }
-  }
+  Future<List<dynamic>> fetchAllBreakfast() =>
+      _fetchMealType('breakfast', 'breakfast');
 
-  Future<List<dynamic>> fetchAllDinner() async {
-    try {
-      await ErrorUtil.checkConnection();
-      final access_token = await AuthService.getAuthorizationToken();
-      final response = await http.get(
-        Uri.parse(
-          '${Constants.url}/user/food/dinner?&limit=1000&lang=${Language.getLocaleCode()}',
-        ),
-        headers: {'Authorization': 'JWT $access_token'},
-      );
+  Future<List<dynamic>> fetchAllLunch() => _fetchMealType('lunch', 'lunch');
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'];
-      } else {
-        throw Exception(response.statusCode.toString());
-      }
-    } catch (error) {
-      throw Exception('Failed to fetch dinner: $error');
-    }
-  }
+  Future<List<dynamic>> fetchAllSuper() => _fetchMealType('supper', 'supper');
+
+  Future<List<dynamic>> fetchAllDinner() => _fetchMealType('dinner', 'dinner');
 }

@@ -1,12 +1,11 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-
 import '../utils/constants.dart';
+import 'api_client.dart';
 
 class PromotionService {
   Future<List<dynamic>> fetchPromotions() async {
-    final response = await http.get(
+    final response = await ApiClient.instance.get(
       Uri.parse('${Constants.url}/user/promotion'),
     );
     if (response.statusCode == 200) {
@@ -18,7 +17,7 @@ class PromotionService {
   }
 
   Future<List<dynamic>> fetchSecondLevelPromotions() async {
-    final response = await http.get(
+    final response = await ApiClient.instance.get(
       Uri.parse('${Constants.url}/user/second-level-promotion'),
     );
     if (response.statusCode == 200) {
