@@ -149,15 +149,28 @@ class ErrorUtil {
     return errorMessage;
   }
 
+  static final InternetConnectionChecker _sharedChecker =
+      InternetConnectionChecker.createInstance(
+        checkTimeout: const Duration(seconds: 2),
+        checkInterval: const Duration(seconds: 10),
+      );
+  static DateTime? _lastCheckTime;
+  static bool _lastCheckResult = true;
+
   static Future<void> checkConnection() async {
-    final bool isConnected = await InternetConnectionChecker().hasConnection;
-    try {
-      if (!isConnected) {
+    final now = DateTime.now();
+    if (_lastCheckTime != null &&
+        now.difference(_lastCheckTime!) < const Duration(seconds: 5)) {
+      if (!_lastCheckResult) {
         throw Exception("no_internet");
       }
-    } catch (error) {
-      print(error);
-      rethrow;
+      return;
+    }
+    final bool isConnected = await _sharedChecker.hasConnection;
+    _lastCheckTime = now;
+    _lastCheckResult = isConnected;
+    if (!isConnected) {
+      throw Exception("no_internet");
     }
   }
 }

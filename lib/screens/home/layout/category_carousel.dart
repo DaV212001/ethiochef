@@ -7,7 +7,6 @@ import 'package:persistent_bottom_nav_bar/persistent_tab_view.dart';
 import '../../../models/category.dart';
 import '../../../models/promotion.dart';
 import '../../../services/ad_service.dart';
-import '../../../utils/screen_utils.dart';
 import '../../../widgets/header.dart';
 import '../../../widgets/home/all_food.dart';
 import '../../../widgets/inline_banner_ad.dart';
@@ -30,15 +29,11 @@ class CategoryCarousel extends StatefulWidget {
 class _CategoryCarouselState extends State<CategoryCarousel> {
   @override
   Widget build(BuildContext context) {
-    double height = 240;
-    final bool isTablet = ScreenUtils.isTablet(context);
-    int middleIndex = (widget.category.length / 2).floor();
+    const double height = 240;
+    final int middleIndex = (widget.category.length / 2).floor();
 
-    return ListView.builder(
-      shrinkWrap: true,
-      scrollDirection: Axis.vertical,
+    return SliverList.builder(
       itemCount: widget.category.length,
-      physics: const NeverScrollableScrollPhysics(),
       itemBuilder: (context, index) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

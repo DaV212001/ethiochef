@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -13,7 +15,7 @@ import '../../utils/screen_utils.dart';
 import '../../utils/update_manager.dart';
 import '../../widgets/ad_block.dart';
 import '../../widgets/error_card.dart';
-import '../../widgets/loading.dart';
+import '../../widgets/shimmer_box.dart';
 import '../competition/competitions_screen.dart';
 import '../recipe_status/my_submitted_recipe.dart';
 import 'layout/ads_carousel.dart';
@@ -51,9 +53,11 @@ class _HomeScreenState extends State<HomeScreen>
   BannerAd? _bannerAdTop;
   BannerAd? _bannerAdMiddle;
   BannerAd? _bannerAdBottom;
+  StreamSubscription? _notificationSubscription;
 
   @override
   void dispose() {
+    _notificationSubscription?.cancel();
     _bannerAdTop?.dispose();
     _bannerAdMiddle?.dispose();
     _bannerAdBottom?.dispose();
@@ -128,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       body: Obx(() {
         if (controller.isLoading.value) {
-          return Loading();
+          return const HomeSkeletonLoader();
         }
         if (controller.hasError.value) {
           return Center(
@@ -166,46 +170,60 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
 
-            SliverList(
-              delegate: SliverChildListDelegate([
-                AdsCarousel(promotion: controller.promotions),
-
-                SizedBox(height: 5.h),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: Column(
-                    children: [
-                      SizedBox(height: 15.h),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0, bottom: 8),
-                        child: supportButton(
-                          Colors.blue,
-                          Constants.supportLink,
-                          Assets.socialTelegram,
-                          isTablet,
-                          text: 'rec_food'.tr,
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  AdsCarousel(promotion: controller.promotions),
+                  SizedBox(height: 5.h),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Column(
+                      children: [
+                        SizedBox(height: 15.h),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0, bottom: 8),
+                          child: supportButton(
+                            Colors.blue,
+                            Constants.supportLink,
+                            Assets.socialTelegram,
+                            isTablet,
+                            text: 'rec_food'.tr,
+                          ),
                         ),
-                      ),
-                      HomeCategoryTab(
-                        breakfast: controller.breakfast,
-                        lunch: controller.lunch,
-                        superMeal: controller.superMeal,
-                        dinner: controller.dinner,
-                      ),
-                      if (_bannerAdMiddle != null)
-                        AdBlock(bannerAd: _bannerAdMiddle, isbottom: false),
-                      CategoryCarousel(
-                        category: controller.categories,
-                        secondLevelPromotions: controller.secondLevelPromotions,
-                      ),
-                      if (_bannerAdBottom != null)
-                        AdBlock(bannerAd: _bannerAdBottom, isbottom: true),
-                      SizedBox(height: 15.h),
-                      SizedBox(height: 15.h),
-                    ],
+                        HomeCategoryTab(
+                          breakfast: controller.breakfast,
+                          lunch: controller.lunch,
+                          superMeal: controller.superMeal,
+                          dinner: controller.dinner,
+                        ),
+                        if (_bannerAdMiddle != null)
+                          AdBlock(bannerAd: _bannerAdMiddle, isbottom: false),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 12.0),
+              sliver: CategoryCarousel(
+                category: controller.categories,
+                secondLevelPromotions: controller.secondLevelPromotions,
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                child: Column(
+                  children: [
+                    if (_bannerAdBottom != null)
+                      AdBlock(bannerAd: _bannerAdBottom, isbottom: true),
+                    SizedBox(height: 30.h),
+                  ],
                 ),
-              ]),
+              ),
             ),
           ],
         ),
@@ -213,13 +231,17 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void listenNotification() =>
-      NotificationScheduled.onNotifications.stream.listen((event) {
-        PersistentNavBarNavigator.pushNewScreen(
-          context,
-          screen: SubmittedRecipe(),
-          withNavBar: false,
-          pageTransitionAnimation: PageTransitionAnimation.cupertino,
-        );
-      });
+  void listenNotification() {
+    _notificationSubscription?.cancel();
+    _notificationSubscription =
+        NotificationScheduled.onNotifications.stream.listen((event) {
+          if (!mounted) return;
+          PersistentNavBarNavigator.pushNewScreen(
+            context,
+            screen: SubmittedRecipe(),
+            withNavBar: false,
+            pageTransitionAnimation: PageTransitionAnimation.cupertino,
+          );
+        });
+  }
 }

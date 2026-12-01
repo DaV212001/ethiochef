@@ -23,7 +23,8 @@ class YoutubeVideoPlayer extends StatefulWidget {
 
 class _YoutubeVideoPlayerState extends State<YoutubeVideoPlayer> {
   PodPlayerController? _controller;
-  bool _isLoading = true;
+  bool _isActivated = false;
+  bool _isLoading = false;
   bool _hasError = false;
   String? _playableUrl;
   bool _isYouTube = false;
@@ -41,6 +42,20 @@ class _YoutubeVideoPlayerState extends State<YoutubeVideoPlayer> {
   @override
   void initState() {
     super.initState();
+    final validatedUrl = Food.parseVideoUrl(widget.link.trim());
+    if (validatedUrl == null || validatedUrl.isEmpty) {
+      _hasError = true;
+    } else {
+      _playableUrl = validatedUrl;
+    }
+  }
+
+  void _activateAndPlay() {
+    if (_isActivated || _isLoading) return;
+    setState(() {
+      _isActivated = true;
+      _isLoading = true;
+    });
     _initPlayer();
   }
 
@@ -143,6 +158,38 @@ class _YoutubeVideoPlayerState extends State<YoutubeVideoPlayer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    if (!_isActivated && !_hasError) {
+      return GestureDetector(
+        onTap: _activateAndPlay,
+        child: Container(
+          color: Colors.black,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.thumbnailUrl != null && widget.thumbnailUrl!.isNotEmpty)
+                Positioned.fill(
+                  child: CachedImage(url: widget.thumbnailUrl!, fit: BoxFit.cover),
+                ),
+              Container(color: const Color.fromRGBO(0, 0, 0, 0.25)),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color.fromRGBO(0, 0, 0, 0.65),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white70, width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 36,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (_isLoading) {
       return Container(

@@ -186,8 +186,6 @@ class Food {
       meal = 4;
     }
     String thumbnail = Constants.ImageAPI + i;
-    // print('CHECKING VIDEO FROM API: ${json['steps']['en']["0"]}');
-    print('parsing food');
     return Food(
       id: json['id'],
       subcategoriesId: json['subcategories_id'] is String
@@ -361,7 +359,6 @@ class Food {
     int type,
     bool fromNotif,
   ) {
-    Logger().d(json['name'][Language.getLocaleCode()] ?? 'null');
     String clearPath(String path) {
       final parts = path.split('/public_html');
       return parts.last;

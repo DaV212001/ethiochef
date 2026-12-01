@@ -16,12 +16,30 @@ class AdsCarousel extends StatefulWidget {
   State<AdsCarousel> createState() => _AdsCarouselState();
 }
 
-class _AdsCarouselState extends State<AdsCarousel> {
+class _AdsCarouselState extends State<AdsCarousel> with WidgetsBindingObserver {
   bool? fetched;
+  bool _isAppResumed = true;
+
   @override
   void initState() {
-    //fetchImages();;
-    super.initState;
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed != _isAppResumed && mounted) {
+      setState(() {
+        _isAppResumed = resumed;
+      });
+    }
   }
 
   // List<PhotosModel> images = [];
@@ -97,7 +115,7 @@ class _AdsCarouselState extends State<AdsCarousel> {
                   carouselController: carouselController,
                   options: c.CarouselOptions(
                     scrollPhysics: const BouncingScrollPhysics(),
-                    autoPlay: true,
+                    autoPlay: _isAppResumed && widget.promotion.length > 1,
                     aspectRatio: 2,
                     viewportFraction: 1,
                     onPageChanged: (index, reason) {

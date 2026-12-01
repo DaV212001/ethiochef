@@ -52,14 +52,8 @@ class MealCarousel extends StatelessWidget {
     );
   }
   Widget buildFoodCard({required Food food}) {
-    return CategoryCard(food: food);
-    // if(type == ImageFoodCard.foodCardType){
-    //   return ImageFoodCard(food: food);
-    // }
-    // else if(type == ImageHeadFoodCard.foodCardType){
-    //   return ImageHeadFoodCard(food: food);
-    // } else {
-    //   return FoodCard(food: food);
-    // }
+    return RepaintBoundary(
+      child: CategoryCard(food: food, boundedHeight: true),
+    );
   }
 }

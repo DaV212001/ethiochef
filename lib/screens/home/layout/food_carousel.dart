@@ -10,6 +10,7 @@ import '../../../utils/screen_utils.dart';
 import '../../../widgets/category/category_card.dart';
 import '../../../widgets/error_card.dart';
 import '../../../widgets/main_button.dart';
+import '../../../widgets/shimmer_box.dart';
 
 class FoodCarousel extends StatefulWidget {
   final int categoryId;
@@ -21,14 +22,23 @@ class FoodCarousel extends StatefulWidget {
 }
 
 class _FoodCarouselState extends State<FoodCarousel> {
-  Future? _future;
+  Future<List<Food>>? _future;
+  List<Food>? _cachedInitial;
   final c.CarouselSliderController carouselController =
       c.CarouselSliderController();
   int currentIndex = 0;
+
   @override
   void initState() {
-    _future = fetchData();
     super.initState();
+    final cached = FoodService().getCachedFoodByCategoryId(widget.categoryId);
+    if (cached != null) {
+      cached.removeWhere(
+        (element) => element.name == null || element.name == "null",
+      );
+      _cachedInitial = cached;
+    }
+    _future = fetchData();
   }
 
   @override
@@ -36,47 +46,42 @@ class _FoodCarouselState extends State<FoodCarousel> {
     super.dispose();
   }
 
-  Future<dynamic> fetchData() async {
-    try {
-      print('fetchData');
-      final foodService = FoodService();
-      var subCategoryData = await foodService.fetchFoodByCategoryId(
-        widget.categoryId,
-      );
-      subCategoryData.removeWhere(
-        (element) => element.name == null || element.name == "null",
-      );
-      return subCategoryData;
-    } catch (error) {
-      rethrow;
-    }
+  Future<List<Food>> fetchData() async {
+    final foodService = FoodService();
+    final subCategoryData = await foodService.fetchFoodByCategoryId(
+      widget.categoryId,
+    );
+    subCategoryData.removeWhere(
+      (element) => element.name == null || element.name == "null",
+    );
+    return subCategoryData;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: FutureBuilder(
-        future: _future,
-        builder: (context, AsyncSnapshot<dynamic> snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: ErrorCard(
-                isFood: true,
-                errorType: snapshot.error.toString(),
-                refresh: () {
-                  setState(() {
-                    _future = fetchData();
-                  });
-                },
-              ),
-            );
-          }
-          return buildFoodScreen(snapshot.data as List<Food>);
-        },
-      ),
+    return FutureBuilder<List<Food>>(
+      initialData: _cachedInitial,
+      future: _future,
+      builder: (context, AsyncSnapshot<List<Food>> snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const FoodCarouselSkeleton();
+        }
+        if (snapshot.hasError && !snapshot.hasData) {
+          return Center(
+            child: ErrorCard(
+              isFood: true,
+              errorType: snapshot.error.toString(),
+              refresh: () {
+                setState(() {
+                  _future = fetchData();
+                });
+              },
+            ),
+          );
+        }
+        return buildFoodScreen(snapshot.data ?? const <Food>[]);
+      },
     );
   }
 

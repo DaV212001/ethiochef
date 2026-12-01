@@ -12,6 +12,7 @@ import '../services/ad_service.dart';
 import '../services/authorization_service.dart';
 import '../services/firsebase_service.dart';
 import '../services/subscription_checker.dart';
+import '../widgets/offline_status_banner.dart';
 import '../widgets/svg_icon.dart';
 
 class MainScreen extends StatefulWidget {
@@ -75,7 +76,11 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PersistentTabView(
+    return Column(
+      children: [
+        const OfflineStatusBanner(),
+        Expanded(
+          child: PersistentTabView(
       context,
       stateManagement: true,
       onItemSelected: (index) {},
@@ -109,6 +114,9 @@ class _MainScreenState extends State<MainScreen> {
       navBarHeight: 70.h,
       padding: EdgeInsets.all(8),
       navBarStyle: NavBarStyle.style6,
+        ),
+      ),
+    ],
     );
   }
 

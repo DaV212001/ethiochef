@@ -8,16 +8,16 @@ import '../models/subscriptionplans.dart';
 import '../models/user.dart';
 import '../models/user_profile.dart';
 import '../utils/constants.dart';
+import 'api_client.dart';
 import 'authorization_service.dart';
 
 class UserService {
   Future<http.Response> registerUser(User user) async {
-    var response = await http.post(
+    return ApiClient.instance.post(
       Uri.parse("${Constants.url}/user/signup"),
       headers: {"Content-type": "application/json"},
       body: json.encode(user.toJson()),
     );
-    return response;
   }
 
   // Future<http.Response> registerNew({
@@ -47,14 +47,13 @@ class UserService {
   // }
 
   Future<http.Response> logOut(int index) async {
-    final access_token = await AuthService.getAuthorizationToken();
-    String userId = index.toString();
-    var response = await http.post(
+    final accessToken = await AuthService.getAuthorizationToken();
+    final String userId = index.toString();
+    return ApiClient.instance.post(
       Uri.parse("${Constants.url}/user/logout"),
-      headers: {'Authorization': 'JWT $access_token'},
+      headers: {'Authorization': 'JWT $accessToken'},
       body: {"user_id": userId},
     );
-    return response;
   }
 
   Future<dynamic> fetchLoggedInUser() async {
@@ -70,16 +69,11 @@ class UserService {
   }
 
   Future<http.Response> login(String phone, {String? password}) async {
-    String phone_number = "251" + phone;
-    print({"phone_number": phone_number});
-    final response = await http.post(
+    final String phoneNumber = "251$phone";
+    return ApiClient.instance.post(
       Uri.parse("${Constants.url}/login"),
-      body: {"phone_number": phone_number, "password": password},
+      body: {"phone_number": phoneNumber, "password": password},
     );
-    print(response.body);
-    print(response.statusCode);
-
-    return response;
   }
 
   Future<http.Response> updateWithStringProfile(
@@ -89,26 +83,23 @@ class UserService {
     String phoneNumber,
     String image,
   ) async {
-    var requestBody = jsonEncode({
+    final requestBody = jsonEncode({
       "first_name": firstName,
       "last_name": lastName,
       "email": email,
       "phone_number": phoneNumber,
       "profile_picture": image,
     });
-    print(requestBody);
-    User user = await fetchLoggedInUser();
-    final access_token = await AuthService.getAuthorizationToken();
-    print(access_token);
-    var response = await http.post(
+    final User user = await fetchLoggedInUser();
+    final accessToken = await AuthService.getAuthorizationToken();
+    return ApiClient.instance.post(
       Uri.parse('${Constants.url}/user/profile/update/${user.id}'),
       headers: {
-        'Authorization': 'JWT $access_token',
+        'Authorization': 'JWT $accessToken',
         'Content-type': 'application/json',
       },
       body: requestBody,
     );
-    return response;
   }
 
   Future<http.Response> updateProfile(
@@ -132,7 +123,7 @@ class UserService {
       "id": user.id,
     });
 
-    var response = await http.put(
+    var response = await ApiClient.instance.put(
       putUrl,
       headers: {
         'Authorization': 'JWT $access_token',
@@ -184,7 +175,7 @@ class UserService {
       "status": "authenticated",
     };
 
-    final response = await http.post(
+    final response = await ApiClient.instance.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -197,48 +188,30 @@ class UserService {
   }
 
   Future<List<SubscriptionPlans>> fetchSubscriptionPlans() async {
-    List<SubscriptionPlans> subscriptionPlans = [];
-    final response = await http.get(Uri.parse("${Constants.url}/pay/plans"));
-    print(
-      "==============fetchSubscriptionPlans response.body====================",
+    final response = await ApiClient.instance.get(
+      Uri.parse("${Constants.url}/pay/plans"),
     );
-    print(response.body);
     if (response.statusCode == 200) {
       final jsonData = json.decode(response.body);
-      print("Subscriptions Retrieved ${jsonData['data']}");
-      var subscriptionPlansData = jsonData['data'] as List;
-      subscriptionPlans = subscriptionPlansData
-          .map(
-            (subscriptionPlansData) =>
-                SubscriptionPlans.fromJson(subscriptionPlansData),
-          )
+      final subscriptionPlansData = jsonData['data'] as List;
+      return subscriptionPlansData
+          .map((d) => SubscriptionPlans.fromJson(d))
           .toList();
-      return subscriptionPlans;
     } else {
       throw Exception(response.statusCode.toString());
     }
   }
 
   Future<List<SubscriptionPlans>> fetchAllSubscriptionPlans() async {
-    List<SubscriptionPlans> subscriptionPlans = [];
-    final response = await http.get(Uri.parse("${Constants.url}/pay/plans"));
-    print(
-      "==============fetchSubscriptionPlans response.body====================",
+    final response = await ApiClient.instance.get(
+      Uri.parse("${Constants.url}/pay/plans"),
     );
-    print(response.body);
     if (response.statusCode == 200) {
       final jsonData = json.decode(response.body);
-      print("Subscriptions Retrieved ${jsonData['data']}");
-      var subscriptionPlansData = jsonData['data'] as List;
-      subscriptionPlans = subscriptionPlansData
-          .map(
-            (subscriptionPlansData) =>
-                SubscriptionPlans.fromAllSubscriptionPlansJson(
-                  subscriptionPlansData,
-                ),
-          )
+      final subscriptionPlansData = jsonData['data'] as List;
+      return subscriptionPlansData
+          .map((d) => SubscriptionPlans.fromAllSubscriptionPlansJson(d))
           .toList();
-      return subscriptionPlans;
     } else {
       throw Exception(response.statusCode.toString());
     }
@@ -250,24 +223,22 @@ class UserService {
   ) async {
     final Uri url = Uri.parse("${Constants.url}/user/subscription/create");
     final body = {"subscription_id": subscription_id, "user_id": user_id};
-    final response = await http.post(
+    return ApiClient.instance.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode(body),
     );
-    return response;
   }
 
   Future<List<SubscriptionPlans>> fetchUserSubscriptions() async {
-    // due_date
     List<SubscriptionPlans> subscriptionPlans = [];
-    var access_token = await AuthService.getAuthorizationToken();
-    User user = await fetchLoggedInUser();
-    final response = await http.get(
+    final accessToken = await AuthService.getAuthorizationToken();
+    final User user = await fetchLoggedInUser();
+    final response = await ApiClient.instance.get(
       Uri.parse("${Constants.url}/user/subscription/${user.id}"),
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'JWT ${access_token}',
+        'Authorization': 'JWT $accessToken',
       },
     );
     print(response.statusCode);
@@ -296,7 +267,7 @@ class UserService {
   Future<bool> deleteUserSubscription() async {
     var access_token = await AuthService.getAuthorizationToken();
     User user = await fetchLoggedInUser();
-    final response = await http.delete(
+    final response = await ApiClient.instance.delete(
       Uri.parse("${Constants.url}/user/subscription/${user.id}"),
       headers: {
         'Content-Type': 'application/json',
@@ -360,13 +331,11 @@ class UserService {
   }
 
   Future<http.Response> checkUserSubscription() async {
-    String? userData = await AuthService.getUserData();
-    var userDataDecoded = jsonDecode(userData ?? "");
-    final response = await http.get(
+    final String? userData = await AuthService.getUserData();
+    final userDataDecoded = jsonDecode(userData ?? "");
+    return ApiClient.instance.get(
       Uri.parse('${Constants.url}/user/subscription/${userDataDecoded['id']}'),
-      // headers: {'Authorization': 'JWT $access_token'},
     );
-    return response;
   }
 
   Future<http.Response> registerNew({
@@ -378,20 +347,19 @@ class UserService {
     String? password,
     String? promoCode,
   }) async {
-    var body = {
+    final body = {
       "first_name": firstName,
       "last_name": lastName,
-      "phone_number": "251" + phoneNumber,
+      "phone_number": "251$phoneNumber",
       "package": package,
       "email": email,
       "password": password,
       "promo_code": promoCode,
     };
-    var response = await http.post(
+    return ApiClient.instance.post(
       Uri.parse("${Constants.url}/register"),
       headers: {"Content-type": "application/json"},
       body: json.encode(body),
     );
-    return response;
   }
 }

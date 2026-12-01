@@ -24,6 +24,7 @@ class HomeController extends GetxController {
   var secondLevelPromotions = <Promotion>[].obs;
 
   var isLoading = true.obs;
+  var isRefreshing = false.obs;
   var hasError = false.obs;
   var errorMessage = "".obs;
 
@@ -110,8 +111,12 @@ class HomeController extends GetxController {
 
   Future<void> fetchHomeData({bool refresh = false}) async {
     try {
-      // if (categories.isEmpty)
-      isLoading.value = true;
+      // Keep cached content visible while refreshing in the background
+      if (categories.isEmpty) {
+        isLoading.value = true;
+      } else {
+        isRefreshing.value = true;
+      }
       hasError.value = false;
       if (refresh) {
         Get.find<AdVisibilityController>().fetchAdVisibility();
@@ -163,6 +168,7 @@ class HomeController extends GetxController {
       }
     } finally {
       isLoading.value = false;
+      isRefreshing.value = false;
     }
   }
 

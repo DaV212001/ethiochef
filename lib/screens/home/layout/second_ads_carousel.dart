@@ -14,10 +14,34 @@ class SecondAdsCarousel extends StatefulWidget {
   State<SecondAdsCarousel> createState() => _SecondAdsCarouselState();
 }
 
-class _SecondAdsCarouselState extends State<SecondAdsCarousel> {
+class _SecondAdsCarouselState extends State<SecondAdsCarousel>
+    with WidgetsBindingObserver {
   final c.CarouselSliderController carouselController =
       c.CarouselSliderController();
   int currentIndex = 0;
+  bool _isAppResumed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed != _isAppResumed && mounted) {
+      setState(() {
+        _isAppResumed = resumed;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +75,7 @@ class _SecondAdsCarouselState extends State<SecondAdsCarousel> {
             carouselController: carouselController,
             options: c.CarouselOptions(
               scrollPhysics: const BouncingScrollPhysics(),
-              autoPlay: true,
+              autoPlay: _isAppResumed && widget.promotion.length > 1,
               aspectRatio: 2.5,
               viewportFraction: 0.9,
               onPageChanged: (index, reason) {

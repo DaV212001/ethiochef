@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -53,10 +54,55 @@ class _UploadRecipeScreenState extends State<UploadRecipeScreen> {
   String videoPath = "";
   int statusCode = 0;
 
+  final GetStorage _storage = GetStorage();
+  static const String _draftKey = 'upload_recipe_draft_v1';
+
   @override
   void initState() {
-    loadAd();
     super.initState();
+    _restoreDraft();
+    nameController.addListener(_saveDraft);
+    descriptionController.addListener(_saveDraft);
+    prepTimeController.addListener(_saveDraft);
+    servingSizeController.addListener(_saveDraft);
+    loadAd();
+  }
+
+  void _restoreDraft() {
+    final raw = _storage.read(_draftKey);
+    if (raw is Map) {
+      nameController.text = (raw['name'] ?? '').toString();
+      descriptionController.text = (raw['description'] ?? '').toString();
+      prepTimeController.text = (raw['prepTime'] ?? '').toString();
+      servingSizeController.text = (raw['servingSize'] ?? '').toString();
+    }
+  }
+
+  void _saveDraft() {
+    final draft = {
+      'name': nameController.text,
+      'description': descriptionController.text,
+      'prepTime': prepTimeController.text,
+      'servingSize': servingSizeController.text,
+    };
+    if (draft.values.every((v) => v.trim().isEmpty)) {
+      _storage.remove(_draftKey);
+    } else {
+      _storage.write(_draftKey, draft);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.removeListener(_saveDraft);
+    descriptionController.removeListener(_saveDraft);
+    prepTimeController.removeListener(_saveDraft);
+    servingSizeController.removeListener(_saveDraft);
+    nameController.dispose();
+    descriptionController.dispose();
+    prepTimeController.dispose();
+    servingSizeController.dispose();
+    super.dispose();
   }
 
   static String get _adbannerUnitId => AdService.topBannerAdUnitId;
@@ -347,6 +393,7 @@ class _UploadRecipeScreenState extends State<UploadRecipeScreen> {
   }
 
   void reset() {
+    _storage.remove(_draftKey);
     setState(() {
       isLoading = false;
       nameController.text = '';
