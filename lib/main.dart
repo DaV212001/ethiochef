@@ -75,46 +75,36 @@ void main() async {
     SystemUiOverlayStyle(statusBarColor: AppTheme.primaryColor),
   );
   WidgetsFlutterBinding.ensureInitialized();
-  // Offer18Plugin.initSDK('na.o18.click', '459', 'ethiochef-tid');
-  // Offer18Plugin.getReferrerInstallUrl();
-  print(
-    "==========================MobileAds.instance.initialize()====================================",
-  );
-  MobileAds.instance.initialize();
-  await AdService.loadCachedAdUnits();
-  print(
-    "=========================MobileAds.instance.initialize()=====================================",
-  );
-  await FastCachedImageConfig.init(clearCacheAfter: const Duration(days: 15));
-  // await AndroidAlarmManager.initialize();
-  // await EasyLocalization.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  await flutterLocalNotificationsPlugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >()
-      ?.createNotificationChannel(
-        AndroidNotificationChannel(
-          'channel id',
-          'channel name',
-          importance: Importance.max,
-        ),
-      );
-  if (navigatorKey.currentContext != null) {
-    print('CONTEXT NOT NULL');
-  } else {
-    print('CONTEXT NULL');
-  }
+  // Run critical startup initializations in parallel to minimize cold-start latency
+  await Future.wait([
+    AdService.loadCachedAdUnits(),
+    FastCachedImageConfig.init(clearCacheAfter: const Duration(days: 15)),
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    GetStorage.init(),
+    ConfigPreference.init(),
+  ]);
 
-  tz.initializeTimeZones();
-
-  await requestAlarmPermission();
-  await _setupPeriodicNotifications();
-  await GetStorage.init(); //
-  await ConfigPreference.init();
+  // Defer non-critical heavy SDKs and permission prompts until after first frame
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    MobileAds.instance.initialize();
+    tz.initializeTimeZones();
+    requestAlarmPermission();
+    flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            'channel id',
+            'channel name',
+            importance: Importance.max,
+          ),
+        );
+  });
   // VisitorService.trackVisit();
   runApp(
     Phoenix(
