@@ -14,15 +14,24 @@ enum OfflineActionType { likeFood, unlikeFood, createComment }
 /// Persists lightweight user mutations when offline and automatically replays
 /// them in FIFO order when [ApiClient.isOffline] transitions to `false`.
 class OfflineActionQueue {
-  OfflineActionQueue._({ApiClient? apiClient, GetStorage? storage})
-    : _apiClient = apiClient ?? ApiClient.instance,
-      _storage = storage ?? GetStorage();
+  OfflineActionQueue._({
+    ApiClient? apiClient,
+    GetStorage? storage,
+    String? baseUrl,
+  }) : _apiClient = apiClient ?? ApiClient.instance,
+       _storage = storage ?? GetStorage(),
+       _baseUrl = baseUrl ?? Constants.url;
 
   @visibleForTesting
   factory OfflineActionQueue.forTesting({
     required ApiClient apiClient,
     GetStorage? storage,
-  }) => OfflineActionQueue._(apiClient: apiClient, storage: storage);
+    String? baseUrl,
+  }) => OfflineActionQueue._(
+    apiClient: apiClient,
+    storage: storage,
+    baseUrl: baseUrl,
+  );
 
   static final OfflineActionQueue instance = OfflineActionQueue._();
 
@@ -30,6 +39,7 @@ class OfflineActionQueue {
 
   final ApiClient _apiClient;
   final GetStorage _storage;
+  final String _baseUrl;
   final ValueNotifier<int> pendingCount = ValueNotifier<int>(0);
 
   bool _initialized = false;
@@ -121,7 +131,7 @@ class OfflineActionQueue {
       final userData = await AuthService.getUserData();
       final userDataDecoded = jsonDecode(userData ?? '{}');
       await _apiClient.post(
-        Uri.parse("${Constants.url}/user/food/like"),
+        Uri.parse("$_baseUrl/user/food/like"),
         headers: {
           'Content-type': 'application/json',
           'Authorization': 'JWT $accessToken',
@@ -133,14 +143,14 @@ class OfflineActionQueue {
       );
     } else if (typeName == OfflineActionType.unlikeFood.name) {
       await _apiClient.delete(
-        Uri.parse("${Constants.url}/user/food/unlike/${payload['food_id']}"),
+        Uri.parse("$_baseUrl/user/food/unlike/${payload['food_id']}"),
         headers: {'Authorization': 'JWT $accessToken'},
       );
     } else if (typeName == OfflineActionType.createComment.name) {
       final userData = await AuthService.getUserData();
       final userDataDecoded = jsonDecode(userData ?? '{}');
       await _apiClient.post(
-        Uri.parse('${Constants.url}/user/food/comment'),
+        Uri.parse('$_baseUrl/user/food/comment'),
         headers: {
           'Authorization': 'JWT $accessToken',
           'Content-type': 'application/json',
