@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 
 import '../../../widgets/main_button.dart';
 import '../../models/comment.dart';
@@ -28,17 +29,41 @@ class AddEditComment extends StatefulWidget {
 
 class _AddEditCommentState extends State<AddEditComment> {
   final formKey = GlobalKey<FormState>();
+  final GetStorage _storage = GetStorage();
   bool isLoading = false;
 
   TextEditingController commentController = TextEditingController();
+
+  String get _draftKey => 'comment_draft_${widget.foodId}';
+
   @override
   void initState() {
-    if (widget.comments != null) {
-      setState(() {
-        commentController.text = widget.comments!.comment;
-      });
-    }
     super.initState();
+    if (widget.comments != null) {
+      commentController.text = widget.comments!.comment;
+    } else if (!widget.isEditing) {
+      final draft = _storage.read(_draftKey);
+      if (draft is String && draft.isNotEmpty) {
+        commentController.text = draft;
+      }
+      commentController.addListener(_saveDraft);
+    }
+  }
+
+  void _saveDraft() {
+    final text = commentController.text;
+    if (text.trim().isEmpty) {
+      _storage.remove(_draftKey);
+    } else {
+      _storage.write(_draftKey, text);
+    }
+  }
+
+  @override
+  void dispose() {
+    commentController.removeListener(_saveDraft);
+    commentController.dispose();
+    super.dispose();
   }
 
   @override
@@ -142,6 +167,7 @@ class _AddEditCommentState extends State<AddEditComment> {
           commentController.text,
         );
         if (response == true) {
+          await _storage.remove(_draftKey);
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text('add_comment_successful'.tr)));
