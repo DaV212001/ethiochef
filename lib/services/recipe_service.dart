@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/recipe.dart';
 import '../models/submitted_recipe.dart';
 import '../utils/constants.dart';
+import 'api_client.dart';
 import 'authorization_service.dart';
 
 class RecipeService{
@@ -53,44 +54,31 @@ class RecipeService{
         return http.Response(responseString, response.statusCode);
     }
     Future<void> deleteUserFoodRecipe(int id) async {
-        print("id $id");
-        try {
-            final access_token = await AuthService.getAuthorizationToken();
-            final response = await http.post(
-                Uri.parse(
-                    '${Constants.url}/user/food-video/delete/$id'),
-                headers: {
-                    'Authorization': 'JWT $access_token'
-                });
-            print("response.body== ${response.body}==response.body");
-            print("response.statusCode ${response.statusCode}");
-            if (response.statusCode == 200) {
-                print(response.body);
-            } else {
-                throw Exception(response.statusCode.toString());
-            }
-        } catch (error) {
-            rethrow;
-        }
+      final accessToken = await AuthService.getAuthorizationToken();
+      final response = await ApiClient.instance.post(
+        Uri.parse('${Constants.url}/user/food-video/delete/$id'),
+        headers: {'Authorization': 'JWT $accessToken'},
+      );
+      if (response.statusCode != 200) {
+        throw Exception(response.statusCode.toString());
+      }
     }
+
     Future<List<MySubmittedRecipe>> fetchDishes() async {
-
-        final access_token = await AuthService.getAuthorizationToken();
-        final response = await http.get(
-            Uri.parse('${Constants.url}/user/food-video/'),
-            headers: {
-                'Authorization': 'JWT $access_token'
-            },);
-        print(response.body);
-        if (response.statusCode == 200) {
-            Map<String, dynamic> jsonData = jsonDecode(response.body);
-            List<dynamic> dishesData = jsonData['data'];
-
-            List<MySubmittedRecipe> dishes = dishesData.map((dishData) => MySubmittedRecipe.fromJson(dishData)).toList();
-            return dishes;
-        } else {
-            throw Exception('Failed to fetch dishes');
-        }
+      final accessToken = await AuthService.getAuthorizationToken();
+      final response = await ApiClient.instance.get(
+        Uri.parse('${Constants.url}/user/food-video/'),
+        headers: {'Authorization': 'JWT $accessToken'},
+      );
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> jsonData = jsonDecode(response.body);
+        final List<dynamic> dishesData = jsonData['data'];
+        return dishesData
+            .map((dishData) => MySubmittedRecipe.fromJson(dishData))
+            .toList();
+      } else {
+        throw Exception('Failed to fetch dishes');
+      }
     }
 
 }

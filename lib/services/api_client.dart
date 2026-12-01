@@ -124,17 +124,62 @@ class ApiClient {
     Object? body,
     Encoding? encoding,
     Duration timeout = const Duration(seconds: 15),
-  }) async {
-    final mergedHeaders = <String, String>{
-      'Accept': 'application/json',
-      'Accept-Encoding': 'gzip',
-      if (headers != null) ...headers,
-    };
+  }) => _sendMutation(
+    () => _client.post(
+      uri,
+      headers: _mergeHeaders(headers),
+      body: body,
+      encoding: encoding,
+    ),
+    timeout: timeout,
+  );
 
+  /// Performs a pooled HTTP PUT with a bounded timeout (no automatic retry).
+  Future<http.Response> put(
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+    Encoding? encoding,
+    Duration timeout = const Duration(seconds: 15),
+  }) => _sendMutation(
+    () => _client.put(
+      uri,
+      headers: _mergeHeaders(headers),
+      body: body,
+      encoding: encoding,
+    ),
+    timeout: timeout,
+  );
+
+  /// Performs a pooled HTTP DELETE with a bounded timeout (no automatic retry).
+  Future<http.Response> delete(
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+    Encoding? encoding,
+    Duration timeout = const Duration(seconds: 15),
+  }) => _sendMutation(
+    () => _client.delete(
+      uri,
+      headers: _mergeHeaders(headers),
+      body: body,
+      encoding: encoding,
+    ),
+    timeout: timeout,
+  );
+
+  Map<String, String> _mergeHeaders(Map<String, String>? headers) => {
+    'Accept': 'application/json',
+    'Accept-Encoding': 'gzip',
+    if (headers != null) ...headers,
+  };
+
+  Future<http.Response> _sendMutation(
+    Future<http.Response> Function() request, {
+    required Duration timeout,
+  }) async {
     try {
-      final response = await _client
-          .post(uri, headers: mergedHeaders, body: body, encoding: encoding)
-          .timeout(timeout);
+      final response = await request().timeout(timeout);
       if (isOffline.value) {
         isOffline.value = false;
       }

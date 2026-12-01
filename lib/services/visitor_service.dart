@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:get_storage/get_storage.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../utils/constants.dart';
+import 'api_client.dart';
 import 'authorization_service.dart';
 
 class VisitorService {
@@ -44,15 +44,11 @@ class VisitorService {
       }
 
       // 4. Send request
-      final response = await http.post(
+      await ApiClient.instance.post(
         Uri.parse("${Constants.url}/user/visitor"),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(payload),
       );
-
-      print("Visitor tracking response: ${response.statusCode}");
-    } catch (e) {
-      print("Error tracking visitor: $e");
-    }
+    } catch (_) {}
   }
 }

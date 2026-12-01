@@ -8,6 +8,7 @@ import 'package:logger/logger.dart';
 import '../models/payment_methods.dart';
 import '../models/user.dart';
 import '../models/verification.dart';
+import '../services/api_client.dart';
 import '../services/authorization_service.dart';
 import '../services/user_service.dart';
 import '../utils/constants.dart';
@@ -31,7 +32,7 @@ class PaymentService {
 
     print(cancelMandateBody);
 
-    var response = await http.post(
+    var response = await ApiClient.instance.post(
       Uri.parse("${Constants.url}/telebirr/cancelMandate"),
       headers: {
         'Content-Type': 'application/json',
@@ -102,7 +103,7 @@ class PaymentService {
         "phone_number": phone_number,
       }),
     );
-    final response = await http.post(
+    final response = await ApiClient.instance.post(
       Uri.parse("${Constants.url}/pay/chapa"),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
@@ -134,32 +135,25 @@ class PaymentService {
       "https://api.chapa.co/v1/transaction/verify/$txref}",
     );
 
-    final response = await http.get(
+    final response = await ApiClient.instance.get(
       url,
       headers: {
         "Content-Type": "application/json",
         'Authorization': 'Bearer CHASECK_TEST-HITNNsdxmGdc2eSFw3rI6Z8UD6XxhxWk',
       },
     );
-    print(response.body);
     final jsonData = json.decode(response.body);
-    print(jsonData);
     return jsonData['message'] == 'Payment not paid yet';
   }
 
   Future<List<PaymentMethods>> fetchAllPayments() async {
-    print("fetchAllPayments");
-    final response = await http.get(
+    final response = await ApiClient.instance.get(
       Uri.parse('${Constants.url}/pay/payment-methods'),
     );
 
-    print("response.statusCode = ${response.statusCode}");
-    print("response.statusCode = ${response.body}");
     if (response.statusCode == 200) {
       final jsonData = json.decode(response.body);
-      Logger().d(jsonData);
       final List<dynamic> paymentData = jsonData['data'];
-      print("paymentData $paymentData");
       return paymentData
           .map((comment) => PaymentMethods.fromJson(comment))
           .toList();
@@ -187,7 +181,7 @@ class PaymentService {
 
     var requestBody = jsonEncode(body);
     print("requestBody $requestBody");
-    var response = await http.post(
+    var response = await ApiClient.instance.post(
       Uri.parse("${Constants.url}/pay"),
       headers: {'Content-Type': 'application/json'},
       body: requestBody,
@@ -237,7 +231,7 @@ class PaymentService {
     print("requestBody $requestBody");
 
     // Show loading overlay
-    var response = await http.post(
+    var response = await ApiClient.instance.post(
       Uri.parse("${Constants.url}/telebirr/initPayment"),
       headers: {'Content-Type': 'application/json'},
       body: requestBody,
@@ -310,7 +304,7 @@ class PaymentService {
       var body = {"user_id": user.id, "package_id": paymentId};
       var requestBody = jsonEncode(body);
       print("requestBody $requestBody");
-      response = await http.post(
+      response = await ApiClient.instance.post(
         Uri.parse("${Constants.url}/pay"),
         headers: {"Content-type": "application/json"},
         body: requestBody,
@@ -341,7 +335,7 @@ class PaymentService {
     var body = {"user_id": userId, "package_id": packageId};
     var requestBody = jsonEncode(body);
     print("requestBody $requestBody");
-    var response = await http.post(
+    var response = await ApiClient.instance.post(
       Uri.parse("${Constants.url}/pay"),
       headers: {"Content-type": "application/json"},
       body: requestBody,
