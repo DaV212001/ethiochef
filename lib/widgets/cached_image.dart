@@ -1,6 +1,8 @@
 import 'package:fast_cached_network_image/fast_cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import 'shimmer_box.dart';
+
 class CachedImage extends StatelessWidget {
   final String url;
   final BoxFit fit;
@@ -33,9 +35,7 @@ class CachedImage extends StatelessWidget {
         );
       },
       loadingBuilder: (context, progress) {
-        return Container(
-          color: Colors.transparent,
-        );
+        return const ShimmerBox(borderRadius: BorderRadius.zero);
       },
     );
   }

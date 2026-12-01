@@ -10,6 +10,7 @@ import '../../../utils/screen_utils.dart';
 import '../../../widgets/category/category_card.dart';
 import '../../../widgets/error_card.dart';
 import '../../../widgets/main_button.dart';
+import '../../../widgets/shimmer_box.dart';
 
 class FoodCarousel extends StatefulWidget {
   final int categoryId;
@@ -64,7 +65,7 @@ class _FoodCarouselState extends State<FoodCarousel> {
       builder: (context, AsyncSnapshot<List<Food>> snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const FoodCarouselSkeleton();
         }
         if (snapshot.hasError && !snapshot.hasData) {
           return Center(

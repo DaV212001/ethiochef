@@ -15,7 +15,7 @@ import '../../utils/screen_utils.dart';
 import '../../utils/update_manager.dart';
 import '../../widgets/ad_block.dart';
 import '../../widgets/error_card.dart';
-import '../../widgets/loading.dart';
+import '../../widgets/shimmer_box.dart';
 import '../competition/competitions_screen.dart';
 import '../recipe_status/my_submitted_recipe.dart';
 import 'layout/ads_carousel.dart';
@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       body: Obx(() {
         if (controller.isLoading.value) {
-          return Loading();
+          return const HomeSkeletonLoader();
         }
         if (controller.hasError.value) {
           return Center(
