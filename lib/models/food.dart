@@ -157,61 +157,101 @@ class Food {
     return null;
   }
 
+  static int _parseInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? fallback;
+    return fallback;
+  }
+
+  static String? _localizedText(dynamic field, String locale) {
+    if (field == null) return null;
+    if (field is String) return field;
+    if (field is Map) {
+      final val = field[locale] ?? field['am'] ?? field['en'];
+      return val?.toString();
+    }
+    return field.toString();
+  }
+
+  static Map<String, dynamic>? _parseStepsOrIngredients(
+    dynamic raw, {
+    required bool isSteps,
+  }) {
+    if (raw == null) return null;
+    if (raw is List) {
+      final map = <String, dynamic>{};
+      for (int i = 0; i < raw.length; i++) {
+        final item = raw[i];
+        if (item is Map) {
+          map[i.toString()] = isSteps
+              ? (item['step'] ?? item['description'] ?? item.toString())
+              : (item['step'] ?? item['ingredient'] ?? item.toString());
+        } else if (item != null) {
+          map[i.toString()] = item.toString();
+        }
+      }
+      return map;
+    }
+    if (raw is Map) {
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    }
+    return null;
+  }
+
   factory Food.fromSingleFoodJson(Map<String, dynamic> json) {
-    print("==============================================================");
-    print("==============================================================");
-    print("Likes = ${json['likes']}");
-    print("==============================================================");
-    print("==============================================================");
     String clearPath(String path) {
       final parts = path.split('/public_html');
       return parts.last;
     }
 
-    String image = json['image'];
-
-    String i = clearPath(image);
+    final String image = (json['image'] ?? '').toString();
+    final String i = clearPath(image);
     int meal = 0;
 
-    if (json.containsKey('meal_time') &&
-        json['meal_time']['breakfast'] == true) {
-      meal = 1;
-    } else if (json.containsKey('meal_time') &&
-        json['meal_time']['lunch'] == true) {
-      meal = 2;
-    } else if (json.containsKey('meal_time') &&
-        json['meal_time']['super'] == true) {
-      meal = 3;
-    } else {
-      meal = 4;
+    final mealTimeMap = json['meal_time'];
+    if (mealTimeMap is Map) {
+      if (mealTimeMap['breakfast'] == true) {
+        meal = 1;
+      } else if (mealTimeMap['lunch'] == true) {
+        meal = 2;
+      } else if (mealTimeMap['super'] == true) {
+        meal = 3;
+      } else {
+        meal = 4;
+      }
     }
-    String thumbnail = Constants.ImageAPI + i;
+    final String thumbnail = i.isEmpty ? '' : Constants.ImageAPI + i;
+    final locale = Language.getLocaleCode();
+
+    final rawSimilar = json['similar_recipies'];
+    final List<Food> related = rawSimilar is List
+        ? rawSimilar
+            .whereType<Map>()
+            .map((product) => Food.fromRelatedRecipe(Map<String, dynamic>.from(product)))
+            .toList()
+        : <Food>[];
+
+    final rawLikes = json['likes'];
+    final List<Likes> likesList = rawLikes is List
+        ? rawLikes
+            .whereType<Map>()
+            .map((like) => Likes.fromFood(Map<String, dynamic>.from(like)))
+            .toList()
+        : <Likes>[];
+
     return Food(
-      id: json['id'],
-      subcategoriesId: json['subcategories_id'] is String
-          ? int.parse(json['subcategories_id'])
-          : json['subcategories_id'] ??
-              (json['subcategories-id'] is String
-                  ? int.parse(json['subcategories-id'])
-                  : json['subcategories-id'] ?? 0),
-      categoryId: json['category_id'] is String
-          ? int.parse(json['category_id'])
-          : json['category_id'] ?? 0,
-      // name: json['name'][Language.getLocaleCode()] ?? json['name']["en"],
-      // description:
-      //     json['description'][Language.getLocaleCode()] ??
-      //     json['description']["en"],
-      name: json['name'],
-      description: json['description'],
+      id: _parseInt(json['id'], fallback: 0),
+      subcategoriesId: _parseInt(
+        json['subcategories_id'] ?? json['subcategories-id'],
+      ),
+      categoryId: _parseInt(json['category_id']),
+      name: _localizedText(json['name'], locale),
+      description: _localizedText(json['description'], locale),
       mealTime: meal,
-      related_recipe: json.containsKey('similar_recipies')
-          ? (json['similar_recipies'] as List)
-                .map((product) => Food.fromRelatedRecipe(product))
-                .toList()
-          : [],
-      preparationTime: json['cooking_time'] is String
-          ? int.parse(json['cooking_time'])
-          : json['cooking_time'] ?? 0,
+      related_recipe: related,
+      preparationTime: _parseInt(json['cooking_time']),
       video: parseVideoUrl(
         json['video'] ??
             json['video_url'] ??
@@ -222,67 +262,53 @@ class Food {
             json['youtube'] ??
             json['link'],
       ),
-      servings: json['serving'] is String
-          ? int.parse(json['serving'])
-          : json['serving'] ?? 0,
-      stepsList: json['steps'] != null && json['steps'] is List
-          ? {
-              for (int i = 0; i < (json['steps'] as List).length; i++)
-                i.toString(): json['steps'][i]['step'],
-            }
-          : null,
-      ingredients: json['ingredients'] != null && json['ingredients'] is List
-          ? {
-              for (int i = 0; i < (json['ingredients'] as List).length; i++)
-                i.toString():
-                    json['ingredients'][i]['step'] ??
-                    json['ingredients'][i]['ingredient'] ??
-                    json['ingredients'][i].toString(),
-            }
-          : null,
+      servings: _parseInt(json['serving']),
+      stepsList: _parseStepsOrIngredients(json['steps'], isSteps: true),
+      ingredients: _parseStepsOrIngredients(
+        json['ingredients'],
+        isSteps: false,
+      ),
       thumbnail: thumbnail,
-      likes: json.containsKey('likes')
-          ? List<Likes>.from(
-              json['likes']?.map((dynamic like) => Likes.fromFood(like)) ?? [],
-            )
-          : [],
-      comments: json['comments'],
-      // createdAt: DateTime.parse(json['created_at']),
-      // updatedAt: DateTime.parse(json['updated_at']),
-      nextPage: json['next_page'] ?? 0,
-      prevPage: json['prev_page'] ?? 0,
-      page: json['page'],
+      likes: likesList,
+      comments: json['comments'] is List ? json['comments'] as List : const [],
+      nextPage: _parseInt(json['next_page']),
+      prevPage: _parseInt(json['prev_page']),
+      page: json['page'] is int ? json['page'] as int : null,
     );
   }
+
   factory Food.fromRelatedRecipe(Map<String, dynamic> json) {
     String clearPath(String path) {
       final parts = path.split('/public_html');
       return parts.last;
     }
 
-    String image = json['image'];
-    String i = clearPath(image);
-    String thumbnail = Constants.ImageAPI + i;
+    final String image = (json['image'] ?? '').toString();
+    final String i = clearPath(image);
+    final String thumbnail = i.isEmpty ? '' : Constants.ImageAPI + i;
     int meal = 0;
 
-    if (json['meal_time']['breakfast'] == true) {
-      meal = 1;
-    } else if (json['meal_time']['lunch'] == true) {
-      meal = 2;
-    } else if (json['meal_time']['super'] == true) {
-      meal = 3;
-    } else {
-      meal = 4;
+    final mealTimeMap = json['meal_time'];
+    if (mealTimeMap is Map) {
+      if (mealTimeMap['breakfast'] == true) {
+        meal = 1;
+      } else if (mealTimeMap['lunch'] == true) {
+        meal = 2;
+      } else if (mealTimeMap['super'] == true) {
+        meal = 3;
+      } else {
+        meal = 4;
+      }
     }
+    final locale = Language.getLocaleCode();
     return Food(
-      id: json['id'],
-      subcategoriesId: json['subcategories_id'],
-      categoryId: json['category_id'] ?? 0,
-      name: json['name'][Language.getLocaleCode()] ?? json['name']["en"],
-      description:
-          json['description'][Language.getLocaleCode()] ??
-          json['description']['en'] ??
-          '',
+      id: _parseInt(json['id'], fallback: 0),
+      subcategoriesId: _parseInt(
+        json['subcategories_id'] ?? json['subcategories-id'],
+      ),
+      categoryId: _parseInt(json['category_id']),
+      name: _localizedText(json['name'], locale),
+      description: _localizedText(json['description'], locale) ?? '',
       mealTime: meal,
       thumbnail: thumbnail,
     );
@@ -564,13 +590,9 @@ class Likes {
   Likes({required this.id, required this.user_id, required this.food_id});
   factory Likes.fromFood(Map<String, dynamic> json) {
     return Likes(
-      id: json['id'],
-      user_id: json['user_id'] is String
-          ? int.parse(json['user_id'])
-          : json['user_id'],
-      food_id: json['food_id'] is String
-          ? int.parse(json['food_id'])
-          : json['food_id'],
+      id: Food._parseInt(json['id']),
+      user_id: Food._parseInt(json['user_id']),
+      food_id: Food._parseInt(json['food_id']),
     );
   }
   Map<String, dynamic> toJson() => {

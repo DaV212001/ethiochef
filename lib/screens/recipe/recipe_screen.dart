@@ -39,18 +39,39 @@ class _RecipeScreenState extends State<RecipeScreen> {
     super.initState();
   }
 
-  Future<dynamic> fetchData() async {
-    print('fetchData');
+  Future<dynamic> fetchData({bool forceRefresh = false}) async {
     final foodService = FoodService();
-    final Food foodData = await foodService.fetchFoodById(widget.food.id!);
-    print('fetchDataBYID');
+    Food foodData;
+    if (widget.food.id == null || widget.food.id == 0) {
+      foodData = widget.food;
+    } else {
+      try {
+        foodData = await foodService.fetchFoodById(
+          widget.food.id!,
+          forceRefresh: forceRefresh,
+        );
+      } catch (e) {
+        final hasLocalDetail =
+            widget.food.stepsList != null ||
+            widget.food.ingredients != null ||
+            (widget.food.description != null &&
+                widget.food.description!.isNotEmpty);
+        if (hasLocalDetail) {
+          foodData = widget.food;
+        } else {
+          rethrow;
+        }
+      }
+    }
 
     List<Comments> commentData = [];
-    try {
-      final commentService = CommentService();
-      commentData = await commentService.fetchComments(widget.food.id!);
-    } catch (e) {
-      print("Error fetching comments: $e");
+    if (foodData.id != null && foodData.id! > 0) {
+      try {
+        final commentService = CommentService();
+        commentData = await commentService.fetchComments(foodData.id!);
+      } catch (e) {
+        debugPrint("Error fetching comments: $e");
+      }
     }
 
     final userService = UserService();
@@ -214,7 +235,7 @@ class _RecipeScreenState extends State<RecipeScreen> {
       onRefresh: () async {
         loadAd();
         setState(() {
-          _future = fetchData();
+          _future = fetchData(forceRefresh: true);
         });
       },
     );

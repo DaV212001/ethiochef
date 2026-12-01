@@ -163,7 +163,9 @@ class _CategoryCustomTabState extends State<CategoryCustomTab>
                   ),
                   bannerAd2: _bannerAdMiddle,
                   bannerAd3: _bannerAdBottom,
-                  pagingController: controller.pagingController,
+                  pagingController: controller.controllerFor(
+                    widget.category[selectedIndex].id,
+                  ),
                   isSearchList: false,
                 ),
               ),

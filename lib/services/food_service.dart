@@ -16,6 +16,8 @@ import 'offline_action_queue.dart';
 
 class FoodService {
   static const int _carouselLimit = 20;
+  static final Map<String, List<Food>> _categorySessionCache = {};
+  static final Map<String, Food> _foodDetailSessionCache = {};
   final GetStorage _storage = GetStorage();
 
   Future<List<Food>> fetchAllFood() async {
@@ -65,24 +67,35 @@ class FoodService {
     }
   }
 
-  /// Returns cached category foods immediately if available, or fetches fresh
-  /// data (`limit=20`) and falls back to disk cache on offline/network errors.
+  /// Returns cached category foods immediately if available (memory or disk).
   List<Food>? getCachedFoodByCategoryId(int categoryId) {
     final lang = Language.getLocaleCode();
     final key = 'cat_foods_${categoryId}_$lang';
+    final mem = _categorySessionCache[key];
+    if (mem != null && mem.isNotEmpty) {
+      return List<Food>.from(mem);
+    }
     final cached = _storage.read(key);
     if (cached is String && cached.isNotEmpty) {
       try {
         final List<dynamic> foodList = jsonDecode(cached);
-        return foodList.map((json) => Food.fromJson(json)).toList();
+        final parsed = foodList.map((json) => Food.fromJson(json)).toList();
+        _categorySessionCache[key] = parsed;
+        return List<Food>.from(parsed);
       } catch (_) {}
     }
     return null;
   }
 
-  Future<List<Food>> fetchFoodByCategoryId(int categoryId) async {
+  Future<List<Food>> fetchFoodByCategoryId(
+    int categoryId, {
+    bool forceRefresh = false,
+  }) async {
     final lang = Language.getLocaleCode();
     final cacheKey = 'cat_foods_${categoryId}_$lang';
+    if (!forceRefresh && _categorySessionCache.containsKey(cacheKey)) {
+      return List<Food>.from(_categorySessionCache[cacheKey]!);
+    }
     try {
       final response = await ApiClient.instance.get(
         Uri.parse(
@@ -94,7 +107,9 @@ class FoodService {
         final data = jsonDecode(response.body);
         final List<dynamic> foodList = data['data'];
         _storage.write(cacheKey, jsonEncode(foodList));
-        return foodList.map((json) => Food.fromJson(json)).toList();
+        final parsed = foodList.map((json) => Food.fromJson(json)).toList();
+        _categorySessionCache[cacheKey] = parsed;
+        return List<Food>.from(parsed);
       } else {
         throw Exception(response.statusCode.toString());
       }
@@ -107,9 +122,15 @@ class FoodService {
     }
   }
 
-  Future<Food> fetchFoodById(int foodId) async {
+  Future<Food> fetchFoodById(
+    int foodId, {
+    bool forceRefresh = false,
+  }) async {
     final currentLocale = Language.getLocaleCode();
     final detailCacheKey = 'food_detail_${foodId}_$currentLocale';
+    if (!forceRefresh && _foodDetailSessionCache.containsKey(detailCacheKey)) {
+      return _foodDetailSessionCache[detailCacheKey]!;
+    }
     try {
       final accessToken = await AuthService.getAuthorizationToken();
       final String? userData = await AuthService.getUserData();
@@ -141,13 +162,13 @@ class FoodService {
         data = null;
       }
 
-      // If food was not found in the current language (e.g. food 578 only exists in 'am'), fallback to 'am'
-      if ((response.statusCode != 200 || data == null || data['data'] == null) &&
-          currentLocale != 'am') {
+      // Fallback between 'am' and 'en' if a recipe only exists in one locale
+      if (response.statusCode != 200 || data == null || data['data'] == null) {
+        final fallbackLocale = currentLocale == 'am' ? 'en' : 'am';
         try {
           final fallbackResponse = await ApiClient.instance.get(
             Uri.parse(
-              '${Constants.url}/user/food/$foodId?user_id=$targetUserId&lang=am',
+              '${Constants.url}/user/food/$foodId?user_id=$targetUserId&lang=$fallbackLocale',
             ),
             headers: headers,
           );
@@ -159,14 +180,16 @@ class FoodService {
             }
           }
         } catch (e) {
-          if (kDebugMode) debugPrint("Fallback to 'am' failed: $e");
+          if (kDebugMode) debugPrint("Fallback to '$fallbackLocale' failed: $e");
         }
       }
 
       if (response.statusCode == 200 && data != null && data['data'] != null) {
-        final foodData = data['data'];
+        final foodData = Map<String, dynamic>.from(data['data'] as Map);
         _storage.write(detailCacheKey, jsonEncode(foodData));
-        return Food.fromSingleFoodJson(foodData);
+        final parsed = Food.fromSingleFoodJson(foodData);
+        _foodDetailSessionCache[detailCacheKey] = parsed;
+        return parsed;
       } else {
         throw Exception(response.statusCode.toString());
       }
@@ -174,7 +197,11 @@ class FoodService {
       final cached = _storage.read(detailCacheKey);
       if (cached is String && cached.isNotEmpty) {
         try {
-          return Food.fromSingleFoodJson(jsonDecode(cached));
+          final parsed = Food.fromSingleFoodJson(
+            Map<String, dynamic>.from(jsonDecode(cached) as Map),
+          );
+          _foodDetailSessionCache[detailCacheKey] = parsed;
+          return parsed;
         } catch (_) {}
       }
       if (kDebugMode) Logger().t(error, stackTrace: s);

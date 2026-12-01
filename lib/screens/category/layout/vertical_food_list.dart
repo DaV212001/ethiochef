@@ -40,6 +40,12 @@ class _VerticalFoodListState extends State<VerticalFoodList> {
       firstPageKey: widget.pagingController.firstPageKey,
     );
     _rowPagingController.addPageRequestListener((pageKey) {
+      // If the underlying controller already has items for page 1, sync instead of re-fetching.
+      if (pageKey == widget.pagingController.firstPageKey &&
+          widget.pagingController.itemList != null) {
+        _syncRowPaging();
+        return;
+      }
       widget.pagingController.notifyPageRequestListeners(pageKey);
     });
     widget.pagingController.addListener(_syncRowPaging);
