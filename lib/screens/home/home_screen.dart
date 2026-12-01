@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -51,9 +53,11 @@ class _HomeScreenState extends State<HomeScreen>
   BannerAd? _bannerAdTop;
   BannerAd? _bannerAdMiddle;
   BannerAd? _bannerAdBottom;
+  StreamSubscription? _notificationSubscription;
 
   @override
   void dispose() {
+    _notificationSubscription?.cancel();
     _bannerAdTop?.dispose();
     _bannerAdMiddle?.dispose();
     _bannerAdBottom?.dispose();
@@ -227,13 +231,17 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void listenNotification() =>
-      NotificationScheduled.onNotifications.stream.listen((event) {
-        PersistentNavBarNavigator.pushNewScreen(
-          context,
-          screen: SubmittedRecipe(),
-          withNavBar: false,
-          pageTransitionAnimation: PageTransitionAnimation.cupertino,
-        );
-      });
+  void listenNotification() {
+    _notificationSubscription?.cancel();
+    _notificationSubscription =
+        NotificationScheduled.onNotifications.stream.listen((event) {
+          if (!mounted) return;
+          PersistentNavBarNavigator.pushNewScreen(
+            context,
+            screen: SubmittedRecipe(),
+            withNavBar: false,
+            pageTransitionAnimation: PageTransitionAnimation.cupertino,
+          );
+        });
+  }
 }
