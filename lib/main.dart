@@ -75,6 +75,9 @@ void main() async {
     SystemUiOverlayStyle(statusBarColor: AppTheme.primaryColor),
   );
   WidgetsFlutterBinding.ensureInitialized();
+  // Cap in-memory decoded image cache (50 MB / 150 entries) to prevent OOM on low-RAM devices
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 150;
 
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();

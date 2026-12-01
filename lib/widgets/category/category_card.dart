@@ -14,11 +14,13 @@ class CategoryCard extends StatefulWidget {
   final Food food;
   final bool isSearchList;
   final String? name;
+  final bool? boundedHeight;
   const CategoryCard({
     super.key,
     required this.food,
     this.isSearchList = false,
     this.name,
+    this.boundedHeight,
   });
 
   @override
@@ -28,101 +30,77 @@ class CategoryCard extends StatefulWidget {
 class _CategoryCardState extends State<CategoryCard> {
   static const double profileHeight = 52.0;
 
+  Widget _buildCard(
+    ThemeData theme,
+    BuildContext context, {
+    required bool hasBoundedHeight,
+  }) {
+    const double fallbackCoverHeight = 140.0;
+    final imageStack = Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
+      children: [
+        Positioned.fill(
+          bottom: profileHeight / 2,
+          child: ClipRRect(
+            borderRadius: AppTheme.allBorderRadius,
+            child: CachedImage(
+              url: widget.food.thumbnail,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          child: buildProfileImage(),
+        ),
+      ],
+    );
+
+    return Card(
+      color: theme.cardColor,
+      elevation: 2,
+      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppTheme.allBorderRadius,
+      ),
+      child: Column(
+        mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasBoundedHeight)
+            Expanded(child: imageStack)
+          else
+            SizedBox(
+              height: fallbackCoverHeight + (profileHeight / 2),
+              child: imageStack,
+            ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 4.h),
+            child: buildContent(context),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final cardContent = LayoutBuilder(
-      builder: (context, constraints) {
-        final bool hasBoundedHeight =
-            constraints.hasBoundedHeight && constraints.maxHeight != double.infinity;
-
-        if (hasBoundedHeight) {
-          return Card(
-            color: theme.cardColor,
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppTheme.allBorderRadius,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Positioned.fill(
-                        bottom: profileHeight / 2,
-                        child: ClipRRect(
-                          borderRadius: AppTheme.allBorderRadius,
-                          child: CachedImage(
-                            url: widget.food.thumbnail,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        child: buildProfileImage(),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 4.h),
-                  child: buildContent(context),
-                ),
-              ],
-            ),
+    final Widget cardContent = widget.boundedHeight != null
+        ? _buildCard(theme, context, hasBoundedHeight: widget.boundedHeight!)
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final bool hasBoundedHeight =
+                  constraints.hasBoundedHeight &&
+                  constraints.maxHeight != double.infinity;
+              return _buildCard(
+                theme,
+                context,
+                hasBoundedHeight: hasBoundedHeight,
+              );
+            },
           );
-        } else {
-          // Unbounded height fallback
-          const double fallbackCoverHeight = 140.0;
-          return Card(
-            color: theme.cardColor,
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppTheme.allBorderRadius,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: fallbackCoverHeight + (profileHeight / 2),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Positioned.fill(
-                        bottom: profileHeight / 2,
-                        child: ClipRRect(
-                          borderRadius: AppTheme.allBorderRadius,
-                          child: CachedImage(
-                            url: widget.food.thumbnail,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        child: buildProfileImage(),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 4.h),
-                  child: buildContent(context),
-                ),
-              ],
-            ),
-          );
-        }
-      },
-    );
 
     if (widget.name == null) {
       return GestureDetector(
