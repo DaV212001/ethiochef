@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -19,7 +20,9 @@ class AdService extends GetxService with WidgetsBindingObserver {
   static const String adUnitsApiUrl =
       'https://api.ethiochef.com/api/user/ad_units';
 
-  // Fallback Standard Ad Unit IDs
+  static bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  // Fallback Standard Ad Unit IDs (Android)
   static const String fallbackBannerAdUnitId =
       'ca-app-pub-4750411587709054/7572899454';
   static const String fallbackInterstitialAdUnitId =
@@ -27,15 +30,26 @@ class AdService extends GetxService with WidgetsBindingObserver {
   static const String fallbackAppOpenAdUnitId =
       'ca-app-pub-4750411587709054/8619221961';
 
-  // Dynamic live ad units (initialized with fallbacks, updated from API or cache)
-  static String _liveBannerAdUnitId = fallbackBannerAdUnitId;
-  static String _liveInterstitialAdUnitId = fallbackInterstitialAdUnitId;
-  static String _liveAppOpenAdUnitId = fallbackAppOpenAdUnitId;
+  // Fallback Standard Ad Unit IDs (iOS)
+  static const String fallbackIosBannerAdUnitId =
+      'ca-app-pub-4750411587709054/9179006429';
+  static const String fallbackIosAppOpenAdUnitId =
+      'ca-app-pub-4750411587709054/3097134609';
 
-  // Storage keys for persistent caching
-  static const String _prefKeyBanner = 'cached_ad_unit_banner';
-  static const String _prefKeyInterstitial = 'cached_ad_unit_interstitial';
-  static const String _prefKeyAppOpen = 'cached_ad_unit_app_open';
+  // Dynamic live ad units (initialized with platform-appropriate fallbacks)
+  static String _liveBannerAdUnitId =
+      _isIOS ? fallbackIosBannerAdUnitId : fallbackBannerAdUnitId;
+  static String _liveInterstitialAdUnitId = fallbackInterstitialAdUnitId;
+  static String _liveAppOpenAdUnitId =
+      _isIOS ? fallbackIosAppOpenAdUnitId : fallbackAppOpenAdUnitId;
+
+  // Storage keys for persistent caching (platform-isolated so Android IDs never leak to iOS)
+  static String get _prefKeyBanner =>
+      _isIOS ? 'cached_ad_unit_ios_banner' : 'cached_ad_unit_banner';
+  static String get _prefKeyInterstitial =>
+      _isIOS ? 'cached_ad_unit_ios_interstitial' : 'cached_ad_unit_interstitial';
+  static String get _prefKeyAppOpen =>
+      _isIOS ? 'cached_ad_unit_ios_app_open' : 'cached_ad_unit_app_open';
 
   /// Loads cached ad units from SharedPreferences into static fields.
   static Future<void> loadCachedAdUnits() async {
@@ -72,9 +86,9 @@ class AdService extends GetxService with WidgetsBindingObserver {
         final dynamic body = jsonDecode(response.body);
         final dynamic data = body is Map<String, dynamic> ? body['data'] : null;
         if (data is Map<String, dynamic>) {
-          final banner = data['banner']?.toString().trim();
-          final interstitial = data['interstitial']?.toString().trim();
-          final appOpen = data['app_open']?.toString().trim();
+          final banner = (_isIOS ? data['ios_banner'] : data['banner'])?.toString().trim();
+          final interstitial = (_isIOS ? data['ios_interstitial'] : data['interstitial'])?.toString().trim();
+          final appOpen = (_isIOS ? data['ios_app_open'] : data['app_open'])?.toString().trim();
 
           final prefs = await SharedPreferences.getInstance();
 

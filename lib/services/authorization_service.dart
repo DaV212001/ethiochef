@@ -25,6 +25,7 @@ class AuthService {
     final sharedPreferences = await SharedPreferences.getInstance();
     sharedPreferences.remove("ethioChef_authorization_token");
     sharedPreferences.remove("ethioChef_refresh_token");
+    await sharedPreferences.remove("customer_fcm_token_synced_v1");
     // await storage.delete(key: 'ethioChef_authorization_token');
   }
 

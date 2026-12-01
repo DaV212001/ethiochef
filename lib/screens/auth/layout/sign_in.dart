@@ -16,6 +16,7 @@ import '../../../screens/auth/auth_screen.dart';
 import '../../../screens/subscription/layout/payment.dart';
 import '../../../services/ad_service.dart';
 import '../../../services/authorization_service.dart';
+import '../../../services/firsebase_service.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/screen_utils.dart';
 import '../../../widgets/ad_block.dart';
@@ -244,6 +245,7 @@ class _SignInState extends State<SignIn> {
 
           await AuthService.setAuthorizationToken(accessToken);
           await AuthService.setUserData(jsonEncode(userData));
+          FirebaseService().syncCustomerToken();
 
           if (Get.isRegistered<ProfileController>()) {
             Get.find<ProfileController>().fetchData();

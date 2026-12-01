@@ -26,9 +26,15 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- TODO: Replace with your AdMob iOS App ID from Google AdMob before release -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-4750411587709054~4983295372</string>
+	<string>ca-app-pub-4750411587709054~4927549030</string>
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Ethiochef requires camera access to take photos for your profile and recipe uploads.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

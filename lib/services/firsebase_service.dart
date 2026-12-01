@@ -5,6 +5,7 @@ import '../services/scheduled_notification_service.dart';
 import '../services/user_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:persistent_bottom_nav_bar/persistent_tab_view.dart';
@@ -16,6 +17,8 @@ import 'authorization_service.dart';
 
 class FirebaseService {
   static bool skipPermissionRequest = false;
+  static bool _tokenRefreshListenerAttached = false;
+  static const String _customerTokenSyncKey = 'customer_fcm_token_synced_v1';
   final _firebaseMessaging = FirebaseMessaging.instance;
   final _androidChannel = const AndroidNotificationChannel(
       'high_importance_channel', 'High Importance Notifications',
@@ -209,6 +212,12 @@ class FirebaseService {
     }
     final fCMToken = await _safeGetFcmToken();
     print('Token: $fCMToken');
+    if (!_tokenRefreshListenerAttached) {
+      _tokenRefreshListenerAttached = true;
+      _firebaseMessaging.onTokenRefresh.listen((newToken) {
+        syncCustomerToken(overrideToken: newToken);
+      });
+    }
     initPushNotifications(context);
   }
 
@@ -227,7 +236,53 @@ class FirebaseService {
     });
   }
 
+  /// Registers or updates the logged-in customer's FCM token at /api/customer-tokens.
+  /// Uses a dedicated sync key so existing logged-in users who update the app
+  /// are registered automatically on next launch without having to log in again.
+  Future<void> syncCustomerToken({String? overrideToken}) async {
+    try {
+      final isLoggedIn = await AuthService.isUserLoggedIn();
+      if (!isLoggedIn) return;
+
+      final user = await UserService().fetchLoggedInUser();
+      final customerId = user?.id;
+      if (customerId == null) return;
+
+      final fcmToken = overrideToken ?? await _safeGetFcmToken();
+      if (fcmToken == null || fcmToken.isEmpty) return;
+
+      final prefs = await SharedPreferences.getInstance();
+      final syncValue = '$customerId:$fcmToken';
+      if (prefs.getString(_customerTokenSyncKey) == syncValue) return;
+
+      final platform =
+          defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+
+      final response = await http.post(
+        Uri.parse('${Constants.url}/customer-tokens'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'customer_id': customerId,
+          'fcm_token': fcmToken,
+          'platform': platform,
+        }),
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await prefs.setString(_customerTokenSyncKey, syncValue);
+      } else {
+        print('Customer token sync failed (${response.statusCode}): ${response.body}');
+      }
+    } catch (e) {
+      print('Customer token sync error: $e');
+    }
+  }
+
   Future<void> checkTokenRegistration() async {
+    await syncCustomerToken();
     bool login = true;
     final access_token = await AuthService.getAuthorizationToken();
     if (access_token == "none") {
