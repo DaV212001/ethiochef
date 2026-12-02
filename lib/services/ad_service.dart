@@ -14,6 +14,14 @@ class AdService extends GetxService with WidgetsBindingObserver {
   static bool skipAppOpenAds = false;
   static Future<void>? _sdkInitFuture;
 
+  @visibleForTesting
+  static Future<void> Function()? sdkInitializerOverride;
+
+  @visibleForTesting
+  static void resetSdkInitForTesting() {
+    _sdkInitFuture = null;
+  }
+
   /// Ensures `MobileAds.instance.initialize()` has completed before any ad
   /// request is dispatched, while allowing `main()` to kick it off non-blocking.
   static Future<void> ensureSdkInitialized() {
@@ -22,7 +30,11 @@ class AdService extends GetxService with WidgetsBindingObserver {
 
   static Future<void> _initSdkSafe() async {
     try {
-      await MobileAds.instance.initialize();
+      if (sdkInitializerOverride != null) {
+        await sdkInitializerOverride!();
+      } else {
+        await MobileAds.instance.initialize();
+      }
     } catch (e) {
       debugPrint('⚠️ [AdMob] SDK initialize skipped/failed: $e');
     }
