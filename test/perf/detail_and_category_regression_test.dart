@@ -60,6 +60,11 @@ void main() {
           const MethodChannel('plugins.flutter.io/path_provider'),
           (MethodCall methodCall) async => tempDir.path,
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/google_mobile_ads'),
+          (MethodCall methodCall) async => null,
+        );
     await FastCachedImageConfig.init(
       subDir: tempDir.path,
       clearCacheAfter: const Duration(days: 1),

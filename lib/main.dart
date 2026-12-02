@@ -94,9 +94,11 @@ void main() async {
 
   OfflineActionQueue.instance.init();
 
+  // Start AdMob SDK initialization non-blocking; AdService awaits its future before loading ads
+  AdService.ensureSdkInitialized();
+
   // Defer non-critical heavy SDKs and permission prompts until after first frame
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    MobileAds.instance.initialize();
     tz.initializeTimeZones();
     requestAlarmPermission();
     flutterLocalNotificationsPlugin

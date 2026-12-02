@@ -12,6 +12,21 @@ enum BannerPosition { top, middle, bottom }
 class AdService extends GetxService with WidgetsBindingObserver {
   static AdService get to => Get.find<AdService>();
   static bool skipAppOpenAds = false;
+  static Future<void>? _sdkInitFuture;
+
+  /// Ensures `MobileAds.instance.initialize()` has completed before any ad
+  /// request is dispatched, while allowing `main()` to kick it off non-blocking.
+  static Future<void> ensureSdkInitialized() {
+    return _sdkInitFuture ??= _initSdkSafe();
+  }
+
+  static Future<void> _initSdkSafe() async {
+    try {
+      await MobileAds.instance.initialize();
+    } catch (e) {
+      debugPrint('⚠️ [AdMob] SDK initialize skipped/failed: $e');
+    }
+  }
 
   // Set to true to verify whether the ad setup and UI work using Google's official test ad units
   static const bool useTestAds = false;
@@ -185,7 +200,10 @@ class AdService extends GetxService with WidgetsBindingObserver {
   }
 
   Future<void> _initAdUnitsAndLoad() async {
-    await loadCachedAdUnits();
+    await Future.wait([
+      loadCachedAdUnits(),
+      ensureSdkInitialized(),
+    ]);
     if (adsEnabled.value) {
       loadInterstitialAd();
       loadAppOpenAd(isColdStart: true);
@@ -224,11 +242,16 @@ class AdService extends GetxService with WidgetsBindingObserver {
 
   // ==================== APP OPEN AD ====================
 
-  void loadAppOpenAd({bool isColdStart = false}) {
+  Future<void> loadAppOpenAd({bool isColdStart = false}) async {
     if (skipAppOpenAds || !adsEnabled.value || _isAppOpenLoading || _appOpenAd != null) {
       return;
     }
     _isAppOpenLoading = true;
+    await ensureSdkInitialized();
+    if (skipAppOpenAds || !adsEnabled.value) {
+      _isAppOpenLoading = false;
+      return;
+    }
 
     AppOpenAd.load(
       adUnitId: appOpenAdUnitId,
@@ -404,6 +427,8 @@ class AdService extends GetxService with WidgetsBindingObserver {
   static Future<void> _processBannerQueue() async {
     if (_isProcessingBannerQueue) return;
     _isProcessingBannerQueue = true;
+
+    await ensureSdkInitialized();
 
     while (_bannerQueue.isNotEmpty) {
       final request = _bannerQueue.removeAt(0);
