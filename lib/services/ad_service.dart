@@ -267,7 +267,6 @@ class AdService extends GetxService with WidgetsBindingObserver {
 
     AppOpenAd.load(
       adUnitId: appOpenAdUnitId,
-      orientation: AppOpenAd.orientationPortrait,
       request: const AdRequest(),
       adLoadCallback: AppOpenAdLoadCallback(
         onAdLoaded: (ad) {
