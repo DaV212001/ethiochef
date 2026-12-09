@@ -118,6 +118,7 @@ class AdService extends GetxService with WidgetsBindingObserver {
           final appOpen = (_isIOS ? data['ios_app_open'] : data['app_open'])?.toString().trim();
 
           final prefs = await SharedPreferences.getInstance();
+          final previousBannerUnit = _liveBannerAdUnitId;
 
           if (banner != null && banner.isNotEmpty) {
             _liveBannerAdUnitId = banner;
@@ -146,6 +147,11 @@ class AdService extends GetxService with WidgetsBindingObserver {
               }
               if (service._appOpenAd == null && !service._isAppOpenLoading) {
                 service.loadAppOpenAd();
+              }
+              if (_liveBannerAdUnitId != previousBannerUnit) {
+                _adUnitCooldowns.remove(previousBannerUnit);
+                _adUnitCooldowns.remove(_liveBannerAdUnitId);
+                refreshNotifier.value++;
               }
             }
           }
@@ -202,6 +208,7 @@ class AdService extends GetxService with WidgetsBindingObserver {
       if (enabled) {
         loadInterstitialAd();
         loadAppOpenAd();
+        refreshNotifier.value++;
       } else {
         _interstitialAd?.dispose();
         _interstitialAd = null;
@@ -265,35 +272,44 @@ class AdService extends GetxService with WidgetsBindingObserver {
       return;
     }
 
-    AppOpenAd.load(
-      adUnitId: appOpenAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (ad) {
-          _appOpenAd = ad;
-          _appOpenLoadTime = DateTime.now();
-          _isAppOpenLoading = false;
-          debugPrint('✅ [AdMob] App Open ad loaded successfully (unit: $appOpenAdUnitId).');
+    try {
+      AppOpenAd.load(
+        adUnitId: appOpenAdUnitId,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _appOpenAd = ad;
+            _appOpenLoadTime = DateTime.now();
+            _isAppOpenLoading = false;
+            debugPrint('✅ [AdMob] App Open ad loaded successfully (unit: $appOpenAdUnitId).');
 
-          // Show right when the app opens on cold start
-          if (!_hasShownColdStartAppOpen &&
-              DateTime.now().difference(_appStartTime).inSeconds < 15 &&
-              !_isShowingInterstitialAd) {
-            _hasShownColdStartAppOpen = true;
-            debugPrint('🚀 [AdMob] Displaying App Open ad right on cold start.');
-            showAppOpenAdIfAvailable();
-          }
-        },
-        onAdFailedToLoad: (error) {
-          _appOpenAd = null;
-          _isAppOpenLoading = false;
-          debugPrint('❌ [AdMob] App Open ad failed to load:');
-          debugPrint('   - Code: ${error.code} (${_getErrorExplanation(error.code)})');
-          debugPrint('   - Message: ${error.message}');
-          debugPrint('   - AdUnit: $appOpenAdUnitId');
-        },
-      ),
-    );
+            // Show right when the app opens on cold start once the UI/scene is active
+            if (!_hasShownColdStartAppOpen &&
+                DateTime.now().difference(_appStartTime).inSeconds < 15 &&
+                !_isShowingInterstitialAd) {
+              _hasShownColdStartAppOpen = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+                  debugPrint('🚀 [AdMob] Displaying App Open ad right on cold start.');
+                  showAppOpenAdIfAvailable();
+                }
+              });
+            }
+          },
+          onAdFailedToLoad: (error) {
+            _appOpenAd = null;
+            _isAppOpenLoading = false;
+            debugPrint('❌ [AdMob] App Open ad failed to load:');
+            debugPrint('   - Code: ${error.code} (${_getErrorExplanation(error.code)})');
+            debugPrint('   - Message: ${error.message}');
+            debugPrint('   - AdUnit: $appOpenAdUnitId');
+          },
+        ),
+      );
+    } catch (e) {
+      _isAppOpenLoading = false;
+      debugPrint('⚠️ [AdMob] Exception loading App Open ad: $e');
+    }
   }
 
   void showAppOpenAdIfAvailable() {
@@ -332,7 +348,14 @@ class AdService extends GetxService with WidgetsBindingObserver {
       },
     );
 
-    _appOpenAd!.show();
+    try {
+      _appOpenAd!.show();
+    } catch (e) {
+      _isShowingAppOpenAd = false;
+      _appOpenAd?.dispose();
+      _appOpenAd = null;
+      debugPrint('⚠️ [AdMob] Exception showing App Open ad: $e');
+    }
   }
 
   // ==================== BANNER AD HELPER ====================
@@ -379,8 +402,21 @@ class AdService extends GetxService with WidgetsBindingObserver {
   static final Map<String, DateTime> _adUnitCooldowns = {};
   static final List<_QueuedBannerRequest> _bannerQueue = [];
   static bool _isProcessingBannerQueue = false;
+  static Timer? _bannerRetryTimer;
+  static int _autoRetryCount = 0;
+  static const int _maxAutoRetries = 3;
 
-  /// Global notifier incremented on pull-to-refresh across screens.
+  @visibleForTesting
+  static void resetBannerStateForTesting() {
+    _bannerRetryTimer?.cancel();
+    _bannerRetryTimer = null;
+    _adUnitCooldowns.clear();
+    _bannerQueue.clear();
+    _isProcessingBannerQueue = false;
+    _autoRetryCount = 0;
+  }
+
+  /// Global notifier incremented on pull-to-refresh or cooldown-expiry retry across screens.
   /// Listening banner widgets whose ads failed or were skipped will attempt a reload.
   static final ValueNotifier<int> refreshNotifier = ValueNotifier<int>(0);
 
@@ -396,11 +432,35 @@ class AdService extends GetxService with WidgetsBindingObserver {
 
   static void setAdUnitCooldown(String adUnitId, {int seconds = 15}) {
     _adUnitCooldowns[adUnitId] = DateTime.now().add(Duration(seconds: seconds));
+    _scheduleBannerRetryAfterCooldown(seconds: seconds);
+  }
+
+  static void _scheduleBannerRetryAfterCooldown({required int seconds}) {
+    if (_bannerRetryTimer?.isActive ?? false) return;
+    if (_autoRetryCount >= _maxAutoRetries) return;
+    if (Get.isRegistered<AdService>() && !AdService.to.adsEnabled.value) return;
+
+    _autoRetryCount++;
+    final attempt = _autoRetryCount;
+    _bannerRetryTimer = Timer(Duration(seconds: seconds + 1), () {
+      _bannerRetryTimer = null;
+      if (Get.isRegistered<AdService>() && !AdService.to.adsEnabled.value) {
+        return;
+      }
+      debugPrint(
+        '🔄 [AdMob] Cooldown expired: auto-retrying banner ads (attempt $attempt/$_maxAutoRetries).',
+      );
+      _adUnitCooldowns.clear();
+      refreshNotifier.value++;
+    });
   }
 
   /// Clears active failure cooldowns, refreshes ad units from API, and triggers a reload event for all listening banner widgets.
   static void clearCooldownsAndRequestRefresh() {
     debugPrint('🔄 [AdMob] Pull-to-refresh: clearing ad unit cooldowns, fetching latest ad units, and triggering banner retry.');
+    _bannerRetryTimer?.cancel();
+    _bannerRetryTimer = null;
+    _autoRetryCount = 0;
     _adUnitCooldowns.clear();
     fetchRemoteAdUnits();
     refreshNotifier.value++;
@@ -439,75 +499,124 @@ class AdService extends GetxService with WidgetsBindingObserver {
     if (_isProcessingBannerQueue) return;
     _isProcessingBannerQueue = true;
 
-    await ensureSdkInitialized();
+    try {
+      await ensureSdkInitialized();
 
-    while (_bannerQueue.isNotEmpty) {
-      final request = _bannerQueue.removeAt(0);
+      while (_bannerQueue.isNotEmpty) {
+        final request = _bannerQueue.removeAt(0);
 
-      if (!request.isMounted()) {
-        continue;
+        if (!request.isMounted()) {
+          continue;
+        }
+
+        if (Get.isRegistered<AdService>() && !AdService.to.adsEnabled.value) {
+          request.onFailed(
+            LoadAdError(
+              1,
+              'com.google.android.gms.ads',
+              'Ads are currently disabled',
+              null,
+            ),
+          );
+          continue;
+        }
+
+        if (isAdUnitInCooldown(request.adUnitId)) {
+          final remainingSeconds = _adUnitCooldowns[request.adUnitId]!
+              .difference(DateTime.now())
+              .inSeconds;
+          debugPrint(
+            '⏳ [AdMob] Skipping ${request.position.name.toUpperCase()} BannerAd request for ${request.adUnitId}: cooldown active (${remainingSeconds}s remaining to prevent AdMob rate limiting).',
+          );
+          request.onFailed(
+            LoadAdError(
+              1,
+              'com.google.android.gms.ads',
+              'Ad unit is in cooldown to prevent rate limiting',
+              null,
+            ),
+          );
+          continue;
+        }
+
+        final completer = Completer<void>();
+
+        try {
+          BannerAd(
+            adUnitId: request.adUnitId,
+            size: AdSize.banner,
+            request: const AdRequest(),
+            listener: BannerAdListener(
+              onAdLoaded: (ad) {
+                debugPrint('✅ [AdMob] ${request.position.name.toUpperCase()} BannerAd LOADED successfully (unit: ${request.adUnitId})');
+                _adUnitCooldowns.remove(request.adUnitId);
+                _autoRetryCount = 0;
+                if (_adUnitCooldowns.isEmpty) {
+                  _bannerRetryTimer?.cancel();
+                  _bannerRetryTimer = null;
+                }
+                if (request.isMounted()) {
+                  request.onLoaded(ad as BannerAd);
+                } else {
+                  ad.dispose();
+                }
+                if (!completer.isCompleted) completer.complete();
+              },
+              onAdFailedToLoad: (ad, error) {
+                debugPrint('❌ [AdMob] ${request.position.name.toUpperCase()} BannerAd FAILED to load:');
+                debugPrint('   - Code: ${error.code} (${_getErrorExplanation(error.code)})');
+                debugPrint('   - Message: ${error.message}');
+                debugPrint('   - AdUnit: ${request.adUnitId}');
+                ad.dispose();
+
+                // Set a 15-second cooldown on failure to avoid Google SDK rate limits
+                // and schedule an automatic retry once the cooldown expires.
+                setAdUnitCooldown(request.adUnitId, seconds: 15);
+
+                if (request.isMounted()) {
+                  request.onFailed(error);
+                }
+                if (!completer.isCompleted) completer.complete();
+              },
+            ),
+          ).load();
+
+          await completer.future.timeout(
+            const Duration(seconds: 20),
+            onTimeout: () {
+              debugPrint('⚠️ [AdMob] ${request.position.name.toUpperCase()} BannerAd load timed out.');
+              if (request.isMounted()) {
+                request.onFailed(
+                  LoadAdError(
+                    2,
+                    'com.google.android.gms.ads',
+                    'Banner ad load timed out',
+                    null,
+                  ),
+                );
+              }
+            },
+          );
+        } catch (e) {
+          debugPrint('⚠️ [AdMob] Exception loading ${request.position.name.toUpperCase()} BannerAd: $e');
+          if (request.isMounted()) {
+            request.onFailed(
+              LoadAdError(
+                0,
+                'com.google.android.gms.ads',
+                e.toString(),
+                null,
+              ),
+            );
+          }
+        }
+
+        // Small pacing delay between sequential requests
+        await Future.delayed(const Duration(milliseconds: 1200));
       }
-
-      if (isAdUnitInCooldown(request.adUnitId)) {
-        final remainingSeconds = _adUnitCooldowns[request.adUnitId]!
-            .difference(DateTime.now())
-            .inSeconds;
-        debugPrint(
-          '⏳ [AdMob] Skipping ${request.position.name.toUpperCase()} BannerAd request for ${request.adUnitId}: cooldown active (${remainingSeconds}s remaining to prevent AdMob rate limiting).',
-        );
-        request.onFailed(
-          LoadAdError(
-            1,
-            'com.google.android.gms.ads',
-            'Ad unit is in cooldown to prevent rate limiting',
-            null,
-          ),
-        );
-        continue;
-      }
-
-      final completer = Completer<void>();
-
-      BannerAd(
-        adUnitId: request.adUnitId,
-        size: AdSize.banner,
-        request: const AdRequest(),
-        listener: BannerAdListener(
-          onAdLoaded: (ad) {
-            debugPrint('✅ [AdMob] ${request.position.name.toUpperCase()} BannerAd LOADED successfully (unit: ${request.adUnitId})');
-            _adUnitCooldowns.remove(request.adUnitId);
-            if (request.isMounted()) {
-              request.onLoaded(ad as BannerAd);
-            } else {
-              ad.dispose();
-            }
-            if (!completer.isCompleted) completer.complete();
-          },
-          onAdFailedToLoad: (ad, error) {
-            debugPrint('❌ [AdMob] ${request.position.name.toUpperCase()} BannerAd FAILED to load:');
-            debugPrint('   - Code: ${error.code} (${_getErrorExplanation(error.code)})');
-            debugPrint('   - Message: ${error.message}');
-            debugPrint('   - AdUnit: ${request.adUnitId}');
-            ad.dispose();
-
-            // Set a 15-second cooldown on failure to avoid Google SDK rate limits
-            setAdUnitCooldown(request.adUnitId, seconds: 15);
-
-            if (request.isMounted()) {
-              request.onFailed(error);
-            }
-            if (!completer.isCompleted) completer.complete();
-          },
-        ),
-      ).load();
-
-      await completer.future;
-
-      // Small pacing delay between sequential requests
-      await Future.delayed(const Duration(milliseconds: 1200));
+    } finally {
+      _isProcessingBannerQueue = false;
     }
-
-    _isProcessingBannerQueue = false;
   }
 
   static String _getErrorExplanation(int code) {

@@ -38,9 +38,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void initState() {
+    AdService.refreshNotifier.addListener(_onAdRefreshRequested);
     loadAd();
     _initServices();
     super.initState();
+  }
+
+  void _onAdRefreshRequested() {
+    if (!mounted) return;
+    loadAd();
   }
 
   void _initServices() {
@@ -53,10 +59,14 @@ class _HomeScreenState extends State<HomeScreen>
   BannerAd? _bannerAdTop;
   BannerAd? _bannerAdMiddle;
   BannerAd? _bannerAdBottom;
+  bool _isLoadingTop = false;
+  bool _isLoadingMiddle = false;
+  bool _isLoadingBottom = false;
   StreamSubscription? _notificationSubscription;
 
   @override
   void dispose() {
+    AdService.refreshNotifier.removeListener(_onAdRefreshRequested);
     _notificationSubscription?.cancel();
     _bannerAdTop?.dispose();
     _bannerAdMiddle?.dispose();
@@ -68,11 +78,13 @@ class _HomeScreenState extends State<HomeScreen>
     if (!AdService.to.adsEnabled.value) return;
     print("Loading Home Banner Ads (Top, Middle, Bottom)");
 
-    if (_bannerAdTop == null) {
+    if (_bannerAdTop == null && !_isLoadingTop) {
+      _isLoadingTop = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.top,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingTop = false;
           if (mounted) {
             setState(() {
               _bannerAdTop = ad;
@@ -82,16 +94,19 @@ class _HomeScreenState extends State<HomeScreen>
           }
         },
         onFailed: (err) {
+          _isLoadingTop = false;
           debugPrint('⚠️ [AdMob] Home top banner failed: ${err.message}');
         },
       );
     }
 
-    if (_bannerAdMiddle == null) {
+    if (_bannerAdMiddle == null && !_isLoadingMiddle) {
+      _isLoadingMiddle = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.middle,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingMiddle = false;
           if (mounted) {
             setState(() {
               _bannerAdMiddle = ad;
@@ -101,16 +116,19 @@ class _HomeScreenState extends State<HomeScreen>
           }
         },
         onFailed: (err) {
+          _isLoadingMiddle = false;
           debugPrint('⚠️ [AdMob] Home middle banner failed: ${err.message}');
         },
       );
     }
 
-    if (_bannerAdBottom == null) {
+    if (_bannerAdBottom == null && !_isLoadingBottom) {
+      _isLoadingBottom = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.bottom,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingBottom = false;
           if (mounted) {
             setState(() {
               _bannerAdBottom = ad;
@@ -120,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen>
           }
         },
         onFailed: (err) {
+          _isLoadingBottom = false;
           debugPrint('⚠️ [AdMob] Home bottom banner failed: ${err.message}');
         },
       );

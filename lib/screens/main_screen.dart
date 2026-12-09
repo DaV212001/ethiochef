@@ -48,13 +48,23 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _checkFirstTimeUser() async {
-    await FirebaseService().initNotification(context);
+    try {
+      await FirebaseService().initNotification(context);
+    } catch (e) {
+      debugPrint('⚠️ [MainScreen] initNotification skipped: $e');
+    }
+    if (!mounted) return;
     setState(() {
       isLoading = true;
     });
-    await SubscriptionStatus().checkStatus();
+    try {
+      await SubscriptionStatus().checkStatus();
+    } catch (e) {
+      debugPrint('⚠️ [MainScreen] Subscription check skipped: $e');
+    }
     print("check login status");
     var token = await AuthService.getAuthorizationToken();
+    if (!mounted) return;
     if (token == "none") {
       print("pre login");
       setState(() {
@@ -68,9 +78,6 @@ class _MainScreenState extends State<MainScreen> {
         isLoggedIn = true;
       });
     }
-    setState(() {
-      isLoading = false;
-    });
     print("Logged in status = $isLoggedIn");
   }
 

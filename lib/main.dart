@@ -71,11 +71,19 @@ Future<void> tester() async {
 }
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+
+Future<void> _safeInit(String name, Future<dynamic> Function() fn) async {
+  try {
+    await fn();
+  } catch (e, st) {
+    debugPrint('⚠️ [Startup] $name init failed: $e\n$st');
+  }
+}
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     SystemUiOverlayStyle(statusBarColor: AppTheme.primaryColor),
   );
-  WidgetsFlutterBinding.ensureInitialized();
   // Cap in-memory decoded image cache (50 MB / 150 entries) to prevent OOM on low-RAM devices
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 150;
@@ -83,35 +91,57 @@ void main() async {
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  // Run critical startup initializations in parallel to minimize cold-start latency
+  // Run critical startup initializations in parallel with per-task error isolation
+  // so a transient storage/SDK error never prevents runApp() from executing.
   await Future.wait([
-    AdService.loadCachedAdUnits(),
-    FastCachedImageConfig.init(clearCacheAfter: const Duration(days: 15)),
-    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
-    GetStorage.init(),
-    ConfigPreference.init(),
+    _safeInit('AdService.loadCachedAdUnits', AdService.loadCachedAdUnits),
+    _safeInit(
+      'FastCachedImageConfig',
+      () => FastCachedImageConfig.init(clearCacheAfter: const Duration(days: 15)),
+    ),
+    _safeInit('Firebase', () async {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      }
+    }),
+    _safeInit('GetStorage', () => GetStorage.init()),
+    _safeInit('ConfigPreference', ConfigPreference.init),
   ]);
 
-  OfflineActionQueue.instance.init();
+  try {
+    OfflineActionQueue.instance.init();
+  } catch (e) {
+    debugPrint('⚠️ [Startup] OfflineActionQueue init skipped: $e');
+  }
 
   // Start AdMob SDK initialization non-blocking; AdService awaits its future before loading ads
   AdService.ensureSdkInitialized();
 
   // Defer non-critical heavy SDKs and permission prompts until after first frame
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    tz.initializeTimeZones();
+    try {
+      tz.initializeTimeZones();
+    } catch (e) {
+      debugPrint('⚠️ [Startup] Timezone init failed: $e');
+    }
     requestAlarmPermission();
-    flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(
-          const AndroidNotificationChannel(
-            'channel id',
-            'channel name',
-            importance: Importance.max,
-          ),
-        );
+    try {
+      flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(
+            const AndroidNotificationChannel(
+              'channel id',
+              'channel name',
+              importance: Importance.max,
+            ),
+          );
+    } catch (e) {
+      debugPrint('⚠️ [Startup] Notification channel setup failed: $e');
+    }
   });
   // VisitorService.trackVisit();
   runApp(
@@ -193,7 +223,11 @@ class _EthioChefState extends State<EthioChef> {
     } else {
       print('CONTEXT NULL');
     }
-    await FirebaseService().checkTokenRegistration();
+    try {
+      await FirebaseService().checkTokenRegistration();
+    } catch (e) {
+      debugPrint('⚠️ [Startup] Token registration check failed: $e');
+    }
   }
 
   @override

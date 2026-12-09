@@ -28,38 +28,41 @@ class FirebaseService {
 
   void handleMessage(RemoteMessage message) async {
     print("here 1");
-    if (message!.notification == null) return;
-    if (message.notification?.title == 'breakfast') {
+    final notification = message.notification;
+    if (notification == null) return;
+    final title = notification.title;
+    final body = notification.body ?? '';
+    if (title == 'breakfast') {
       await NotificationScheduled.showNotification(
           title: 'ኢትዮ ሼፍ',
           body: 'ለቁርስ ጠቃሚ ምክር',
-          payload: 'Scheduled Notification :${message.notification?.title}');
-    } else if (message.notification?.title == 'lunch') {
+          payload: 'Scheduled Notification :$title');
+    } else if (title == 'lunch') {
       await NotificationScheduled.showNotification(
           title: 'ኢትዮ ሼፍ',
           body: 'ለምሳ ጠቃሚ ምክር',
-          payload: 'Scheduled Notification :${message.notification?.title}');
-    } else if (message.notification?.title == 'supper') {
+          payload: 'Scheduled Notification :$title');
+    } else if (title == 'supper') {
       await NotificationScheduled.showNotification(
           title: 'ኢትዮ ሼፍ',
           body: 'ለመክሰስ ጠቃሚ ምክር',
-          payload: 'Scheduled Notification :${message.notification?.title}');
-    } else if (message.notification?.title == 'dinner') {
+          payload: 'Scheduled Notification :$title');
+    } else if (title == 'dinner') {
       await NotificationScheduled.showNotification(
           title: 'ኢትዮ ሼፍ',
           body: 'ለእራት ጠቃሚ ምክር',
-          payload: 'Scheduled Notification :${message.notification?.title}');
-    } else if (message.notification?.title == 'Telebirr payment status' &&
-        message.notification!.body!.contains('You have successfully')) {
+          payload: 'Scheduled Notification :$title');
+    } else if (title == 'Telebirr payment status' &&
+        body.contains('You have successfully')) {
       await NotificationScheduled.showNotification(
-          title: message.notification?.title,
-          body: message.notification!.body,
-          payload: 'Scheduled Notification :${message.notification?.title}');
+          title: title,
+          body: body,
+          payload: 'Scheduled Notification :$title');
     } else {
       await _localNotifications.show(
-          message.notification.hashCode,
-          message.notification?.title,
-          message.notification?.body,
+          notification.hashCode,
+          title,
+          notification.body,
           NotificationDetails(
             android: AndroidNotificationDetails(
                 _androidChannel.id, _androidChannel.name,
@@ -73,107 +76,131 @@ class FirebaseService {
 
   Future initPushNotifications(BuildContext context) async {
     print("here 2");
-    await FirebaseMessaging.instance
-        .setForegroundNotificationPresentationOptions(
-            alert: true, badge: true, sound: true);
+    try {
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+              alert: true, badge: true, sound: true);
+    } catch (e) {
+      print('FCM foreground options error: $e');
+    }
     if (!skipPermissionRequest) {
-      await FirebaseMessaging.instance.requestPermission(
-        announcement: true,
-        carPlay: true,
-        criticalAlert: true,
-      );
+      try {
+        await FirebaseMessaging.instance.requestPermission(
+          announcement: true,
+          carPlay: true,
+          criticalAlert: true,
+        );
+      } catch (e) {
+        print('FCM push requestPermission error: $e');
+      }
     }
 
     print("here 3");
     FirebaseMessaging.instance.getInitialMessage().then((message) {
-      if (message?.notification?.title == 'ኢትዮ ሼፍ') {
+      final ctx = navigatorKey.currentContext;
+      final title = message?.notification?.title;
+      final body = message?.notification?.body ?? '';
+      if (title == 'ኢትዮ ሼፍ' && ctx != null) {
         print('INTIALMESSSSSSSSSSSSSSAAAAAAAAAAGGGGGGGGEEEEEEE');
-        PersistentNavBarNavigator.pushNewScreen(navigatorKey.currentContext!,
+        PersistentNavBarNavigator.pushNewScreen(ctx,
             withNavBar: false,
             screen: FromNotif(
-                timeOfDay: message!.notification!.body!.startsWith('ለቁርስ')
+                timeOfDay: body.startsWith('ለቁርስ')
                     ? 'breakfast'
-                    : message.notification!.body!.startsWith('ለምሳ')
+                    : body.startsWith('ለምሳ')
                         ? 'lunch'
-                        : message.notification!.body!.startsWith('ለመክሰስ')
+                        : body.startsWith('ለመክሰስ')
                             ? 'supper'
-                            : message.notification!.body!.startsWith('ለእራት')
+                            : body.startsWith('ለእራት')
                                 ? 'dinner'
                                 : ''));
       }
-      if (message?.notification?.title == 'Telebirr payment status' &&
-          message!.notification!.body!.contains('You have successfully')) {
+      if (title == 'Telebirr payment status' &&
+          body.contains('You have successfully') &&
+          context.mounted) {
         print(
             'HERRRRRRRRRRRRRRRRRRREEEEEEEEEEEEEEEEEEEEEEE TELEBIRRRRRRRRRRRRRRRRRRR');
         RestartWidget.restartApp(context);
       }
+    }).catchError((e) {
+      print('FCM getInitialMessage error: $e');
     });
     print("here 4");
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       print('ONMESSAGEOPENEDAPPPPPPPPPPPPPPP');
-      if (message.notification?.title == 'ኢትዮ ሼፍ') {
-        PersistentNavBarNavigator.pushNewScreen(navigatorKey.currentContext!,
+      final ctx = navigatorKey.currentContext;
+      final title = message.notification?.title;
+      final body = message.notification?.body ?? '';
+      if (title == 'ኢትዮ ሼፍ' && ctx != null) {
+        PersistentNavBarNavigator.pushNewScreen(ctx,
             withNavBar: false,
             screen: FromNotif(
-                timeOfDay: message.notification!.body!.startsWith('ለቁርስ')
+                timeOfDay: body.startsWith('ለቁርስ')
                     ? 'breakfast'
-                    : message.notification!.body!.startsWith('ለምሳ')
+                    : body.startsWith('ለምሳ')
                         ? 'lunch'
-                        : message.notification!.body!.startsWith('ለመክሰስ')
+                        : body.startsWith('ለመክሰስ')
                             ? 'supper'
-                            : message.notification!.body!.startsWith('ለእራት')
+                            : body.startsWith('ለእራት')
                                 ? 'dinner'
                                 : ''));
       }
-      if (message.notification?.title == 'Telebirr payment status' &&
-          message.notification!.body!.contains('You have successfully')) {
+      if (title == 'Telebirr payment status' &&
+          body.contains('You have successfully')) {
         print(
             'HERRRRRRRRRRRRRRRRRRREEEEEEEEEEEEEEEEEEEEEEE TELEBIRRRRRRRRRRRRRRRRRRR');
         // RestartWidget.restartApp(context);
       }
     });
     print("here 5");
-    FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    try {
+      FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    } catch (e) {
+      print('FCM onBackgroundMessage registration error: $e');
+    }
     print("here 6");
     FirebaseMessaging.onMessage.listen((message) async {
       print("here 7");
       final notification = message.notification;
       print("here 8");
       if (notification == null) return;
+      final body = notification.body ?? '';
 
-      if (message.notification!.body!.startsWith('ለቁርስ')) {
+      if (body.startsWith('ለቁርስ')) {
         print('BREAKFAST F');
         await NotificationScheduled.showNotification(
             title: 'ኢትዮ ሼፍ',
             body: 'ለቁርስ ጠቃሚ ምክር',
             payload: 'Scheduled Notification :breakfast');
-      } else if (message.notification!.body!.startsWith('ለምሳ')) {
+      } else if (body.startsWith('ለምሳ')) {
         print('LUNCH F');
         await NotificationScheduled.showNotification(
             title: 'ኢትዮ ሼፍ',
             body: 'ለምሳ ጠቃሚ ምክር',
             payload: 'Scheduled Notification :lunch');
-      } else if (message.notification!.body!.startsWith('ለመክሰስ')) {
+      } else if (body.startsWith('ለመክሰስ')) {
         print('SUPPER F');
         await NotificationScheduled.showNotification(
             title: 'ኢትዮ ሼፍ',
             body: 'ለመክሰስ ጠቃሚ ምክር',
             payload: 'Scheduled Notification :supper');
-      } else if (message.notification!.body!.startsWith('ለእራት')) {
+      } else if (body.startsWith('ለእራት')) {
         print('DINNER F');
         await NotificationScheduled.showNotification(
             title: 'ኢትዮ ሼፍ',
             body: 'ለእራት ጠቃሚ ምክር',
             payload: 'Scheduled Notification :dinner');
-      } else if (message.notification?.title == 'Telebirr payment status' &&
-          message.notification!.body!.contains('You have successfully')) {
+      } else if (notification.title == 'Telebirr payment status' &&
+          body.contains('You have successfully')) {
         print(
             'HERRRRRRRRRRRRRRRRRRREEEEEEEEEEEEEEEEEEEEEEE TELEBIRRRRRRRRRRRRRRRRRRR');
         await NotificationScheduled.showNotification(
-            title: message.notification?.title,
-            body: message.notification!.body,
-            payload: 'Notification :${message.notification?.title}');
-        RestartWidget.restartApp(context);
+            title: notification.title,
+            body: body,
+            payload: 'Notification :${notification.title}');
+        if (context.mounted) {
+          RestartWidget.restartApp(context);
+        }
       } else {
         print('DEFAULT ForB');
         await _localNotifications.show(
@@ -380,40 +407,46 @@ class FirebaseService {
   }
 }
 
+@pragma('vm:entry-point')
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
-  print("Title: ${message.notification?.title}");
-  print("Body: ${message.notification?.body}");
+  final title = message.notification?.title;
+  final body = message.notification?.body ?? '';
+  print("Title: $title");
+  print("Body: $body");
   print("Payload: ${message.data}");
 
-  if (message.notification?.title == 'Telebirr payment status' &&
-      message.notification!.body!.contains('You have successfully')) {
+  if (title == 'Telebirr payment status' &&
+      body.contains('You have successfully')) {
     print(
         'HERRRRRRRRRRRRRRRRRRREEEEEEEEEEEEEEEEEEEEEEE TELEBIRRRRRRRRRRRRRRRRRRR');
-    RestartWidget.restartApp(navigatorKey.currentContext!);
+    final ctx = navigatorKey.currentContext;
+    if (ctx != null) {
+      RestartWidget.restartApp(ctx);
+    }
   }
-  if (message.notification?.title == 'breakfast') {
+  if (title == 'breakfast') {
     print('BREAKFAST B');
     await NotificationScheduled.showNotification(
         title: 'ኢትዮ ሼፍ',
         body: 'ለቁርስ ጠቃሚ ምክር',
-        payload: 'Scheduled Notification :${message.notification?.title}');
-  } else if (message.notification?.title == 'lunch') {
+        payload: 'Scheduled Notification :$title');
+  } else if (title == 'lunch') {
     print('LUNCH B');
     await NotificationScheduled.showNotification(
         title: 'ኢትዮ ሼፍ',
         body: 'ለምሳ ጠቃሚ ምክር',
-        payload: 'Scheduled Notification :${message.notification?.title}');
-  } else if (message.notification?.title == 'supper') {
+        payload: 'Scheduled Notification :$title');
+  } else if (title == 'supper') {
     print('SUPPER B');
     await NotificationScheduled.showNotification(
         title: 'ኢትዮ ሼፍ',
         body: 'ለመክሰስ ጠቃሚ ምክር',
-        payload: 'Scheduled Notification :${message.notification?.title}');
-  } else if (message.notification?.title == 'dinner') {
+        payload: 'Scheduled Notification :$title');
+  } else if (title == 'dinner') {
     print('DINNER B');
     await NotificationScheduled.showNotification(
         title: 'ኢትዮ ሼፍ',
         body: 'ለእራት ጠቃሚ ምክር',
-        payload: 'Scheduled Notification :${message.notification?.title}');
+        payload: 'Scheduled Notification :$title');
   }
 }

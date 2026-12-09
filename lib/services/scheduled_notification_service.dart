@@ -10,13 +10,17 @@ import '../main.dart';
 import '../screens/from_scheduled_notif.dart';
 import 'firsebase_service.dart';
 
-void backGroundhandler(NotificationResponse payload) {
-  onSelectNotification(payload.payload, navigatorKey.currentContext!);
+@pragma('vm:entry-point')
+void backGroundhandler(NotificationResponse response) {
+  final ctx = navigatorKey.currentContext;
+  if (ctx != null) {
+    onSelectNotification(response.payload, ctx);
+  }
 }
 
 void onSelectNotification(String? payload, BuildContext context) async {
   print(payload);
-  if (payload!.startsWith('Scheduled Notification')) {
+  if (payload != null && payload.startsWith('Scheduled Notification')) {
     // Navigate to FromNotif when the scheduled notification is tapped
     PersistentNavBarNavigator.pushNewScreen(
       context,
@@ -48,34 +52,41 @@ class NotificationScheduled {
     required BuildContext context,
     bool initScheduled = false,
   }) async {
-    final android = AndroidInitializationSettings('@drawable/ic_launcher2');
-    final iOS = DarwinInitializationSettings(
-      requestAlertPermission: !FirebaseService.skipPermissionRequest,
-      requestBadgePermission: !FirebaseService.skipPermissionRequest,
-      requestSoundPermission: !FirebaseService.skipPermissionRequest,
-    );
-    final settings = InitializationSettings(android: android, iOS: iOS);
-    await _notifications.initialize(
-      settings,
-      onDidReceiveNotificationResponse: (payload) async {
-        print(payload);
-        // Check if the tapped notification is a scheduled one
-        if (payload.payload!.startsWith('Scheduled Notification')) {
-          // Navigate to FromNotif when the scheduled notification is tapped
-          PersistentNavBarNavigator.pushNewScreen(
-            context,
-            withNavBar: false,
-            screen: FromNotif(
-              timeOfDay: payload.payload!.replaceFirst(
-                'Scheduled Notification :',
-                '',
+    try {
+      final android = AndroidInitializationSettings('@drawable/ic_launcher2');
+      final iOS = DarwinInitializationSettings(
+        requestAlertPermission: !FirebaseService.skipPermissionRequest,
+        requestBadgePermission: !FirebaseService.skipPermissionRequest,
+        requestSoundPermission: !FirebaseService.skipPermissionRequest,
+      );
+      final settings = InitializationSettings(android: android, iOS: iOS);
+      await _notifications.initialize(
+        settings,
+        onDidReceiveNotificationResponse: (response) async {
+          print(response);
+          final payload = response.payload;
+          // Check if the tapped notification is a scheduled one
+          if (payload != null &&
+              payload.startsWith('Scheduled Notification') &&
+              context.mounted) {
+            // Navigate to FromNotif when the scheduled notification is tapped
+            PersistentNavBarNavigator.pushNewScreen(
+              context,
+              withNavBar: false,
+              screen: FromNotif(
+                timeOfDay: payload.replaceFirst(
+                  'Scheduled Notification :',
+                  '',
+                ),
               ),
-            ),
-          );
-        }
-      },
-      onDidReceiveBackgroundNotificationResponse: backGroundhandler,
-    );
+            );
+          }
+        },
+        onDidReceiveBackgroundNotificationResponse: backGroundhandler,
+      );
+    } catch (e) {
+      debugPrint('⚠️ [NotificationScheduled] init failed: $e');
+    }
   }
 
   static Future showNotification({

@@ -15,11 +15,13 @@ void main() {
     Get.reset();
     SharedPreferences.setMockInitialValues({});
     AdService.resetSdkInitForTesting();
+    AdService.resetBannerStateForTesting();
     AdService.sdkInitializerOverride = null;
   });
 
   tearDown(() {
     AdService.sdkInitializerOverride = null;
+    AdService.resetBannerStateForTesting();
     AdService.resetSdkInitForTesting();
   });
 
@@ -76,5 +78,35 @@ void main() {
     } finally {
       HttpOverrides.global = prev;
     }
+  });
+
+  test('AdService cooldown schedules automatic refreshNotifier retry and clears cooldown', () async {
+    final initialRefreshCount = AdService.refreshNotifier.value;
+    const testUnit = 'ca-app-pub-test/banner';
+
+    AdService.setAdUnitCooldown(testUnit, seconds: 1);
+    expect(AdService.isAdUnitInCooldown(testUnit), isTrue);
+
+    await Future.delayed(const Duration(milliseconds: 2200));
+    expect(AdService.refreshNotifier.value, equals(initialRefreshCount + 1));
+    expect(AdService.isAdUnitInCooldown(testUnit), isFalse);
+  });
+
+  test('AdService.loadBannerSequentially skips disabled ads without deadlocking queue', () async {
+    AdService.sdkInitializerOverride = () async {};
+    AdService.skipAppOpenAds = true;
+    final adService = Get.put(AdService());
+    adService.adsEnabled.value = false;
+
+    final completer = Completer<String>();
+    AdService.loadBannerSequentially(
+      position: BannerPosition.top,
+      isMounted: () => true,
+      onLoaded: (_) => completer.complete('loaded'),
+      onFailed: (err) => completer.complete(err.message),
+    );
+
+    final result = await completer.future.timeout(const Duration(seconds: 3));
+    expect(result, equals('Ads are currently disabled'));
   });
 }

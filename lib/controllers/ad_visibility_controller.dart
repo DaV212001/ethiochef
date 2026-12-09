@@ -18,9 +18,9 @@ class AdVisibilityController extends GetxController {
 
   Future<void> fetchAdVisibility() async {
     try {
-      final response = await http.get(
-        Uri.parse('${Constants.url}/user/ad_visiblity'),
-      );
+      final response = await http
+          .get(Uri.parse('${Constants.url}/user/ad_visiblity'))
+          .timeout(const Duration(seconds: 10));
       Logger().d(response.statusCode);
       if (response.statusCode == 200) {
         final data = json.decode(response.body);

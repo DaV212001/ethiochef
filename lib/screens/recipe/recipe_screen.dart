@@ -34,9 +34,15 @@ class _RecipeScreenState extends State<RecipeScreen> {
   @override
   void initState() {
     _future = fetchData();
+    AdService.refreshNotifier.addListener(_onAdRefreshRequested);
     loadAd();
 
     super.initState();
+  }
+
+  void _onAdRefreshRequested() {
+    if (!mounted) return;
+    loadAd();
   }
 
   Future<dynamic> fetchData({bool forceRefresh = false}) async {
@@ -88,9 +94,13 @@ class _RecipeScreenState extends State<RecipeScreen> {
   BannerAd? _bannerAdTop;
   BannerAd? _bannerAdMiddle;
   BannerAd? _bannerAdBottom;
+  bool _isLoadingTop = false;
+  bool _isLoadingMiddle = false;
+  bool _isLoadingBottom = false;
 
   @override
   void dispose() {
+    AdService.refreshNotifier.removeListener(_onAdRefreshRequested);
     _bannerAdTop?.dispose();
     _bannerAdMiddle?.dispose();
     _bannerAdBottom?.dispose();
@@ -101,11 +111,13 @@ class _RecipeScreenState extends State<RecipeScreen> {
     if (!AdService.to.adsEnabled.value) return;
     print("Loading Recipe Banner Ads (Top, Middle, Bottom)");
 
-    if (_bannerAdTop == null) {
+    if (_bannerAdTop == null && !_isLoadingTop) {
+      _isLoadingTop = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.top,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingTop = false;
           if (mounted) {
             setState(() {
               _bannerAdTop = ad;
@@ -115,6 +127,7 @@ class _RecipeScreenState extends State<RecipeScreen> {
           }
         },
         onFailed: (err) {
+          _isLoadingTop = false;
           if (mounted) {
             setState(() {
               _bannerAdTop = null;
@@ -124,11 +137,13 @@ class _RecipeScreenState extends State<RecipeScreen> {
       );
     }
 
-    if (_bannerAdMiddle == null) {
+    if (_bannerAdMiddle == null && !_isLoadingMiddle) {
+      _isLoadingMiddle = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.middle,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingMiddle = false;
           if (mounted) {
             setState(() {
               _bannerAdMiddle = ad;
@@ -138,6 +153,7 @@ class _RecipeScreenState extends State<RecipeScreen> {
           }
         },
         onFailed: (err) {
+          _isLoadingMiddle = false;
           if (mounted) {
             setState(() {
               _bannerAdMiddle = null;
@@ -147,11 +163,13 @@ class _RecipeScreenState extends State<RecipeScreen> {
       );
     }
 
-    if (_bannerAdBottom == null) {
+    if (_bannerAdBottom == null && !_isLoadingBottom) {
+      _isLoadingBottom = true;
       AdService.loadBannerSequentially(
         position: BannerPosition.bottom,
         isMounted: () => mounted,
         onLoaded: (ad) {
+          _isLoadingBottom = false;
           if (mounted) {
             setState(() {
               _bannerAdBottom = ad;
@@ -161,6 +179,7 @@ class _RecipeScreenState extends State<RecipeScreen> {
           }
         },
         onFailed: (err) {
+          _isLoadingBottom = false;
           if (mounted) {
             setState(() {
               _bannerAdBottom = null;

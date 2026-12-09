@@ -42,7 +42,7 @@ class _CategoryCarouselState extends State<CategoryCarousel> {
               SecondAdsCarousel(promotion: widget.secondLevelPromotions),
             SizedBox(height: 15.h),
             Header(
-              title: widget.category[index].name!.toString(),
+              title: widget.category[index].name,
               showMore: true,
               showMoreText: 'show_more'.tr,
               onTap: () {
@@ -52,7 +52,7 @@ class _CategoryCarouselState extends State<CategoryCarousel> {
                   context,
                   screen: AllFood(
                     categoryId: widget.category[index].id,
-                    categoryName: widget.category[index].name!.toString(),
+                    categoryName: widget.category[index].name,
                   ),
                 );
               },
